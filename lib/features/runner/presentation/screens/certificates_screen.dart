@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/brand_logo.dart';
 import '../../data/runner_activity_api.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
@@ -119,93 +120,17 @@ class _CertificateScreenState extends State<CertificateScreen> {
         return Column(
           children: [
             Expanded(
-              child: ListView(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(16),
-                children: [
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 600),
-                      child: RepaintBoundary(
-                        key: artwork,
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(24),
-                          decoration: BoxDecoration(
-                            color: const Color(0xfffff8ef),
-                            border: Border.all(
-                              color: Colors.deepOrange,
-                              width: 3,
-                            ),
-                          ),
-                          child: Column(
-                            children: [
-                              const Icon(
-                                Icons.flag,
-                                color: Colors.deepOrange,
-                                size: 42,
-                              ),
-                              const Text(
-                                'RACEDAY',
-                                style: TextStyle(
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 4,
-                                ),
-                              ),
-                              const SizedBox(height: 24),
-                              const Text(
-                                'CHỨNG NHẬN HOÀN THÀNH',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.deepOrange,
-                                ),
-                              ),
-                              const SizedBox(height: 24),
-                              const Text('Trao cho vận động viên'),
-                              const SizedBox(height: 8),
-                              Text(
-                                data['runnerName'] as String,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                data['eventName'] as String,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(fontSize: 20),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                '${data['distance']} · ${calendarDate(data['raceDate'] as String?)}',
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 20),
-                              Text('BIB ${data['bib'] ?? '—'}'),
-                              Text(
-                                'Thời gian: ${data['finishTime']}',
-                                style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text('Pace: ${data['pace']} phút/km'),
-                              const SizedBox(height: 24),
-                              const Text(
-                                'Ghi nhận nỗ lực trên từng bước chạy.',
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 600),
+                    child: RepaintBoundary(
+                      key: artwork,
+                      child: _CertificateArtwork(data: data),
                     ),
                   ),
-                ],
+                ),
               ),
             ),
             RunnerActionBar(
@@ -224,4 +149,201 @@ class _CertificateScreenState extends State<CertificateScreen> {
       },
     ),
   );
+}
+
+class _CertificateArtwork extends StatelessWidget {
+  final Json data;
+  const _CertificateArtwork({required this.data});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    decoration: BoxDecoration(
+      color: const Color(0xFFFFFCF7),
+      border: Border.all(color: const Color(0xFFE7DCCB)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const ColoredBox(
+          color: AppColors.textPrimary,
+          child: ClipRect(
+            child: CustomPaint(
+              painter: _CertificateTrack(),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(24, 20, 24, 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        BrandLogo(iconSize: 16, showText: false),
+                        SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            'RACEDAY',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 2.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 14),
+                    Text(
+                      'Chứng nhận hoàn thành',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 25,
+                        fontWeight: FontWeight.w700,
+                        height: 1.15,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const ColoredBox(
+          color: AppColors.primaryDark,
+          child: SizedBox(height: 3),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+          child: Column(
+            children: [
+              const Text(
+                'Trao cho vận động viên',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                data['runnerName'] as String,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontFamily: 'serif',
+                  fontSize: 32,
+                  fontWeight: FontWeight.w700,
+                  height: 1.1,
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: ColoredBox(
+                  color: AppColors.primaryDark,
+                  child: SizedBox(width: 36, height: 2),
+                ),
+              ),
+              Text(
+                data['eventName'] as String,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 14,
+                runSpacing: 6,
+                children: [
+                  Text('${data['distance']}', textAlign: TextAlign.center),
+                  Text(calendarDate(data['raceDate'] as String?)),
+                  Text('BIB ${data['bib'] ?? '—'}'),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF7EFE5),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceEvenly,
+                  spacing: 14,
+                  runSpacing: 10,
+                  children: [
+                    _CertificateMetric('Thời gian', '${data['finishTime']}'),
+                    _CertificateMetric('Pace (phút/km)', '${data['pace']}'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _CertificateMetric extends StatelessWidget {
+  final String label, value;
+  const _CertificateMetric(this.label, this.value);
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        label,
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+      ),
+      const SizedBox(height: 3),
+      Text(
+        value,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          color: AppColors.textPrimary,
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+          fontFeatures: [ui.FontFeature.tabularFigures()],
+        ),
+      ),
+    ],
+  );
+}
+
+class _CertificateTrack extends CustomPainter {
+  const _CertificateTrack();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+    for (var lane = 0; lane < 3; lane++) {
+      final offset = lane * 11.0;
+      paint.color = lane == 0
+          ? const Color(0xFFC67147)
+          : const Color(0xFF55627A);
+      final path = Path()
+        ..moveTo(size.width - 105 + offset, -12)
+        ..lineTo(size.width - 48 + offset, 45)
+        ..quadraticBezierTo(
+          size.width - 26 + offset,
+          67,
+          size.width - 4 + offset,
+          45,
+        )
+        ..lineTo(size.width + 31 + offset, 10);
+      canvas.drawPath(path, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CertificateTrack oldDelegate) => false;
 }

@@ -495,14 +495,20 @@ void main() {
   testWidgets(
     'eligible certificate exports actual PNG artwork to the file picker',
     (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 640);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      const runnerName = 'Nguyễn Hoàng Minh Anh Phương';
+      const eventName = 'RaceDay chạy bộ đường dài ven sông mùa đông';
       final original = FilePickerPlatform.instance;
       final picker = RecordingFilePicker();
       FilePickerPlatform.instance = picker;
       addTearDown(() => FilePickerPlatform.instance = original);
       final api = service(
         (_) => response({
-          'runnerName': 'Nguyễn An',
-          'eventName': 'RaceDay 5K',
+          'runnerName': runnerName,
+          'eventName': eventName,
           'distance': '5K',
           'raceDate': '2026-11-25',
           'bib': '50001',
@@ -511,6 +517,9 @@ void main() {
         }),
       );
       await show(tester, CertificateScreen(api: api, registrationId: 'r1'));
+      expect(find.text(runnerName), findsOneWidget);
+      expect(find.text(eventName), findsOneWidget);
+      expect(tester.takeException(), isNull);
       final button = find.widgetWithText(FilledButton, 'Lưu chứng nhận PNG');
       await tester.ensureVisible(button);
       await tester.pumpAndSettle();
