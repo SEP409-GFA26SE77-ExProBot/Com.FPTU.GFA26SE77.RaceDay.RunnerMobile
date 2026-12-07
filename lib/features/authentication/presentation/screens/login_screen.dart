@@ -1,12 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../shared/widgets/brand_logo.dart';
 import '../../../../shared/widgets/custom_button.dart';
-import '../controller/auth_controller.dart';
-import 'account_screen.dart';
-import '../widgets/login_error_banner.dart';
 import '../../../home/presentation/screens/home_screen.dart';
+import '../controller/auth_controller.dart';
+import '../widgets/login_error_banner.dart';
+import 'account_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -17,9 +18,8 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _controller = AuthController();
-  final _usernameController = TextEditingController(text: 'an.nguyen');
-  final _passwordController = TextEditingController(text: 'MatKhau@123');
-
+  final _usernameController = TextEditingController();
+  final _passwordController = TextEditingController();
   bool _obscurePassword = true;
 
   @override
@@ -42,11 +42,11 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _handleLogin() async {
+    if (_controller.isLoading) return;
     final success = await _controller.login(
       _usernameController.text,
       _passwordController.text,
     );
-
     if (success && mounted && _controller.currentUser != null) {
       Navigator.pushReplacement(
         context,
@@ -69,352 +69,207 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _fillAccount(String username, String password) {
-    _usernameController.text = username;
-    _passwordController.text = password;
-    _controller.clearErrors();
+  InputDecoration _fieldDecoration({
+    required String label,
+    required String hint,
+    required IconData icon,
+    Widget? suffix,
+  }) {
+    final hasError = _controller.errorMessage != null;
+    final outline = OutlineInputBorder(borderRadius: BorderRadius.circular(12));
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      floatingLabelBehavior: FloatingLabelBehavior.always,
+      prefixIcon: Icon(icon),
+      suffixIcon: suffix,
+      filled: true,
+      fillColor: hasError ? AppColors.errorBg : AppColors.surfaceMuted,
+      border: outline,
+      enabledBorder: outline.copyWith(
+        borderSide: BorderSide(
+          color: hasError ? AppColors.error : AppColors.border,
+        ),
+      ),
+      focusedBorder: outline.copyWith(
+        borderSide: BorderSide(
+          color: hasError ? AppColors.error : AppColors.primaryDark,
+          width: 2,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final hasError = _controller.errorMessage != null;
-
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+    final theme = Theme.of(context);
+    final form = DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+        child: AutofillGroup(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header Brand Logo
-              const BrandLogo(iconSize: 20, fontSize: 18),
-              const SizedBox(height: 32),
-
-              // Title "Đăng nhập"
-              const Text(
+              Text(
                 AppStrings.loginTitle,
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
+                style: theme.textTheme.headlineMedium?.copyWith(
                   color: AppColors.textPrimary,
-                  letterSpacing: -0.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.8,
                 ),
               ),
               const SizedBox(height: 24),
-
-              // Error Alert Banner (Image 1 - Login error)
-              if (hasError) ...[
-                LoginErrorBanner(errorMessage: _controller.errorMessage!),
+              if (_controller.errorMessage case final message?) ...[
+                LoginErrorBanner(errorMessage: message),
                 const SizedBox(height: 20),
               ],
-
-              // Email / Username Label
-              const Text(
-                AppStrings.emailOrUsername,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              // Email / Username Input
               TextFormField(
                 controller: _usernameController,
                 keyboardType: TextInputType.emailAddress,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textPrimary,
-                ),
-                decoration: InputDecoration(
-                  hintText: AppStrings.emailPlaceholder,
-                  hintStyle: const TextStyle(
-                    color: AppColors.textHint,
-                    fontSize: 14,
-                  ),
-                  prefixIcon: const Icon(
-                    Icons.mail_outline_rounded,
-                    color: AppColors.textHint,
-                    size: 20,
-                  ),
-                  filled: true,
-                  fillColor: hasError
-                      ? const Color(0xFFFFFBFB)
-                      : AppColors.surfaceMuted,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(
-                      color: hasError ? AppColors.error : AppColors.border,
-                      width: 1.2,
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(
-                      color: hasError ? AppColors.error : AppColors.primary,
-                      width: 1.5,
-                    ),
-                  ),
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.username],
+                decoration: _fieldDecoration(
+                  label: AppStrings.emailOrUsername,
+                  hint: AppStrings.emailPlaceholder,
+                  icon: Icons.mail_outline_rounded,
                 ),
               ),
               const SizedBox(height: 18),
-
-              // Password Label
-              const Text(
-                AppStrings.password,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              // Password Input
               TextFormField(
                 controller: _passwordController,
                 obscureText: _obscurePassword,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textPrimary,
-                ),
-                decoration: InputDecoration(
-                  hintText: '••••••••',
-                  hintStyle: const TextStyle(
-                    color: AppColors.textHint,
-                    fontSize: 14,
-                  ),
-                  prefixIcon: const Icon(
-                    Icons.lock_outline_rounded,
-                    color: AppColors.textHint,
-                    size: 20,
-                  ),
-                  suffixIcon: IconButton(
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.password],
+                onFieldSubmitted: (_) => _handleLogin(),
+                decoration: _fieldDecoration(
+                  label: AppStrings.password,
+                  hint: '••••••••',
+                  icon: Icons.lock_outline_rounded,
+                  suffix: IconButton(
+                    tooltip: _obscurePassword ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
                     icon: Icon(
                       _obscurePassword
                           ? Icons.visibility_off_outlined
                           : Icons.visibility_outlined,
-                      color: AppColors.textHint,
-                      size: 20,
                     ),
-                    onPressed: () {
-                      setState(() {
-                        _obscurePassword = !_obscurePassword;
-                      });
-                    },
-                  ),
-                  filled: true,
-                  fillColor: hasError
-                      ? const Color(0xFFFFFBFB)
-                      : AppColors.surfaceMuted,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(
-                      color: hasError ? AppColors.error : AppColors.border,
-                      width: 1.2,
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(
-                      color: hasError ? AppColors.error : AppColors.primary,
-                      width: 1.5,
-                    ),
+                    onPressed: () =>
+                        setState(() => _obscurePassword = !_obscurePassword),
                   ),
                 ),
               ),
-
-              // Password helper error
-              if (_controller.passwordHelperError != null) ...[
+              if (_controller.passwordHelperError case final message?) ...[
                 const SizedBox(height: 6),
                 Text(
-                  _controller.passwordHelperError!,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.error,
-                    fontWeight: FontWeight.w400,
-                  ),
+                  message,
+                  style: const TextStyle(color: AppColors.error, fontSize: 12),
                 ),
               ],
-
-              // Forgot password link
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: () => _openAccount(AccountAction.forgot),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                  ),
-                  child: const Text(
-                    AppStrings.forgotPassword,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
-                    ),
-                  ),
+                  child: const Text(AppStrings.forgotPassword),
                 ),
               ),
-              const SizedBox(height: 12),
-
-              // Login Button (Orange solid)
+              const SizedBox(height: 4),
               CustomButton(
                 text: AppStrings.loginButton,
                 onPressed: _handleLogin,
                 isLoading: _controller.isLoading,
+                backgroundColor: AppColors.primaryDark,
               ),
-              const SizedBox(height: 24),
-
-              // Divider "hoặc"
-              Row(
+              const SizedBox(height: 16),
+              const Divider(height: 1, color: AppColors.border),
+              const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.center,
                 children: [
-                  const Expanded(
-                    child: Divider(color: AppColors.border, thickness: 1),
+                  TextButton(
+                    onPressed: () => _openAccount(AccountAction.register),
+                    child: const Text('Đăng ký tài khoản'),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Text(
-                      AppStrings.orDivider,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey.shade500,
-                      ),
-                    ),
-                  ),
-                  const Expanded(
-                    child: Divider(color: AppColors.border, thickness: 1),
+                  TextButton(
+                    onPressed: () => _openAccount(AccountAction.verify),
+                    child: const Text('Xác thực email'),
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
-
-              // Google Login Button
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: OutlinedButton(
+              if (kDebugMode)
+                TextButton(
                   onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Tính năng Google OAuth đang được cập nhật.',
-                        ),
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
+                    _usernameController.text = 'an.nguyen';
+                    _passwordController.text = 'MatKhau@123';
+                    _controller.clearErrors();
                   },
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.border, width: 1.2),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    backgroundColor: Colors.white,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 22,
-                        height: 22,
-                        alignment: Alignment.center,
-                        child: const Text(
-                          'G',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF4285F4),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      const Text(
-                        AppStrings.googleLogin,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF334155),
-                        ),
-                      ),
-                    ],
-                  ),
+                  child: const Text('Điền tài khoản kiểm thử'),
                 ),
-              ),
-              const SizedBox(height: 32),
+            ],
+          ),
+        ),
+      ),
+    );
 
-              TextButton(
-                onPressed: () => _openAccount(AccountAction.register),
-                child: const Text('Đăng ký tài khoản'),
-              ),
-              TextButton(
-                onPressed: () => _openAccount(AccountAction.verify),
-                child: const Text('Xác thực email tài khoản'),
-              ),
-              const SizedBox(height: 36),
-
-              // Test credentials panel
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return Scaffold(
+      backgroundColor: AppColors.surfaceMuted,
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 800;
+            final cover = SizedBox(
+              height: wide ? 480 : 200,
+              width: double.infinity,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    const Row(
-                      children: [
-                        Icon(
-                          Icons.vpn_key_rounded,
-                          size: 16,
-                          color: AppColors.textMuted,
-                        ),
-                        SizedBox(width: 6),
-                        Text(
-                          'Tài khoản kiểm thử nhanh:',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
+                    Image.asset(
+                      'assets/images/runner-login.webp',
+                      fit: BoxFit.cover,
+                      alignment: const Alignment(0.35, -0.15),
+                      excludeFromSemantics: true,
                     ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        ActionChip(
-                          avatar: const Icon(
-                            Icons.check_circle,
-                            size: 16,
-                            color: Colors.green,
-                          ),
-                          label: const Text('an.nguyen (VĐV/Runner)'),
-                          backgroundColor: Colors.white,
-                          onPressed: () =>
-                              _fillAccount('an.nguyen', 'MatKhau@123'),
+                    Align(
+                      alignment: Alignment.topLeft,
+                      child: Container(
+                        margin: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.fromLTRB(8, 5, 12, 5),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(24),
                         ),
-                      ],
+                        child: const BrandLogo(iconSize: 18, fontSize: 18),
+                      ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
-            ],
-          ),
+            );
+            return SingleChildScrollView(
+              padding: EdgeInsets.all(wide ? 28 : 16),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: wide ? 1000 : 460),
+                  child: wide
+                      ? Row(
+                          children: [
+                            Expanded(flex: 6, child: cover),
+                            const SizedBox(width: 24),
+                            Expanded(flex: 5, child: form),
+                          ],
+                        )
+                      : Column(
+                          children: [cover, const SizedBox(height: 12), form],
+                        ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

@@ -274,19 +274,20 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
     final email = fields['email']?.toString() ?? widget.user.email ?? '';
     final progress = _completedFields / 5;
 
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 660),
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
                       'Hồ sơ runner',
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(
@@ -294,247 +295,204 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                             color: AppColors.textPrimary,
                           ),
                     ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Thông tin dùng cho vé và các giải bạn tham gia.',
-                      style: TextStyle(color: AppColors.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton.filledTonal(
-                onPressed: _load,
-                tooltip: 'Tải lại hồ sơ',
-                icon: const Icon(Icons.refresh),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          _ProfileHeader(
-            name: name,
-            username: fields['username']?.toString() ?? widget.user.username,
-            email: email,
-            completedFields: _completedFields,
-            progress: progress,
-          ),
-          const SizedBox(height: 12),
-          if (mediaUrl(fields['avatarUrl'] as String?).isNotEmpty)
-            Center(
-              child: ClipOval(
-                child: SizedBox(
-                  width: 88,
-                  height: 88,
-                  child: ActivityImage(
-                    fields['avatarUrl'] as String?,
-                    fit: BoxFit.cover,
                   ),
-                ),
+                  IconButton(
+                    onPressed: _load,
+                    tooltip: 'Tải lại hồ sơ',
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
+                ],
               ),
-            ),
-          Wrap(
-            spacing: 8,
-            alignment: WrapAlignment.center,
-            children: [
-              OutlinedButton.icon(
-                onPressed: uploadingAvatar || saving ? null : _avatar,
-                icon: const Icon(Icons.add_a_photo_outlined),
-                label: Text(
-                  uploadingAvatar ? 'Đang tải ảnh…' : 'Đổi ảnh đại diện',
-                ),
+              const SizedBox(height: 12),
+              _ProfileHeader(
+                name: name,
+                username:
+                    fields['username']?.toString() ?? widget.user.username,
+                avatarUrl: mediaUrl(fields['avatarUrl'] as String?),
+                completedFields: _completedFields,
+                progress: progress,
+                uploadingAvatar: uploadingAvatar,
+                onAvatar: uploadingAvatar || saving ? null : _avatar,
+                onChangePassword: _changePassword,
               ),
-              TextButton.icon(
-                onPressed: _changePassword,
-                icon: const Icon(Icons.lock_outline),
-                label: const Text('Đổi mật khẩu'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          if (error != null) ...[
-            _MessageCard(message: error!, isError: true),
-            const SizedBox(height: 12),
-          ],
-          if (success != null) ...[
-            _MessageCard(message: success!, isSuccess: true),
-            const SizedBox(height: 12),
-          ],
-          Form(
-            key: _formKey,
-            child: Column(
-              children: [
-                _SectionCard(
-                  icon: Icons.person_outline,
-                  title: 'Thông tin cá nhân',
-                  subtitle: 'Tên, liên hệ và giấy tờ của bạn',
+              const SizedBox(height: 16),
+              if (error != null) ...[
+                _MessageCard(message: error!, isError: true),
+                const SizedBox(height: 12),
+              ],
+              if (success != null) ...[
+                _MessageCard(message: success!, isSuccess: true),
+                const SizedBox(height: 12),
+              ],
+              Form(
+                key: _formKey,
+                child: Column(
                   children: [
-                    TextFormField(
-                      controller: _nameController,
-                      textCapitalization: TextCapitalization.words,
-                      textInputAction: TextInputAction.next,
-                      decoration: _decoration('Họ và tên'),
-                      validator: (value) {
-                        if (value == null || value.trim().length < 2) {
-                          return 'Nhập họ tên từ 2 ký tự trở lên.';
-                        }
-                        if (value.trim().length > 100) {
-                          return 'Họ tên tối đa 100 ký tự.';
-                        }
-                        return null;
-                      },
-                      onChanged: (_) => setState(() => success = null),
-                    ),
-                    const SizedBox(height: 14),
-                    _ReadOnlyField(
-                      label: 'Email tài khoản',
-                      value: email.isEmpty ? 'Chưa cập nhật' : email,
-                      icon: Icons.mail_outline,
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _phoneController,
-                      keyboardType: TextInputType.phone,
-                      textInputAction: TextInputAction.next,
-                      decoration: _decoration(
-                        'Số điện thoại',
-                        suffixIcon: const Icon(Icons.phone_outlined),
-                      ),
-                      validator: (value) {
-                        final phone = value?.trim() ?? '';
-                        if (phone.isEmpty) return null;
-                        if (!RegExp(
-                          r'^(0|\+84)(3|5|7|8|9)\d{8}$',
-                        ).hasMatch(phone)) {
-                          return 'Nhập số di động Việt Nam hợp lệ.';
-                        }
-                        return null;
-                      },
-                      onChanged: (_) => setState(() => success = null),
-                    ),
-                    const SizedBox(height: 14),
-                    InkWell(
-                      onTap: _selectDate,
-                      borderRadius: BorderRadius.circular(14),
-                      child: InputDecorator(
-                        decoration: _decoration(
-                          'Ngày sinh',
-                          suffixIcon: const Icon(Icons.calendar_month_outlined),
+                    _SectionCard(
+                      icon: Icons.person_outline,
+                      title: 'Thông tin cá nhân',
+                      subtitle: 'Tên, liên hệ và giấy tờ của bạn',
+                      children: [
+                        TextFormField(
+                          controller: _nameController,
+                          textCapitalization: TextCapitalization.words,
+                          textInputAction: TextInputAction.next,
+                          decoration: _decoration('Họ và tên'),
+                          validator: (value) {
+                            if (value == null || value.trim().length < 2) {
+                              return 'Nhập họ tên từ 2 ký tự trở lên.';
+                            }
+                            if (value.trim().length > 100) {
+                              return 'Họ tên tối đa 100 ký tự.';
+                            }
+                            return null;
+                          },
+                          onChanged: (_) => setState(() => success = null),
                         ),
-                        child: Text(
-                          _dateLabel(dateOfBirth),
-                          style: TextStyle(
-                            color: dateOfBirth == null
-                                ? AppColors.textMuted
-                                : AppColors.textPrimary,
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _phoneController,
+                          keyboardType: TextInputType.phone,
+                          textInputAction: TextInputAction.next,
+                          decoration: _decoration(
+                            'Số điện thoại',
+                            suffixIcon: const Icon(Icons.phone_outlined),
+                          ),
+                          validator: (value) {
+                            final phone = value?.trim() ?? '';
+                            if (phone.isEmpty) return null;
+                            if (!RegExp(
+                              r'^(0|\+84)(3|5|7|8|9)\d{8}$',
+                            ).hasMatch(phone)) {
+                              return 'Nhập số di động Việt Nam hợp lệ.';
+                            }
+                            return null;
+                          },
+                          onChanged: (_) => setState(() => success = null),
+                        ),
+                        const SizedBox(height: 14),
+                        InkWell(
+                          onTap: _selectDate,
+                          borderRadius: BorderRadius.circular(14),
+                          child: InputDecorator(
+                            decoration: _decoration(
+                              'Ngày sinh',
+                              suffixIcon: const Icon(
+                                Icons.calendar_month_outlined,
+                              ),
+                            ),
+                            child: Text(
+                              _dateLabel(dateOfBirth),
+                              style: TextStyle(
+                                color: dateOfBirth == null
+                                    ? AppColors.textMuted
+                                    : AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (dateOfBirth != null)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              onPressed: () => setState(() {
+                                dateOfBirth = null;
+                                success = null;
+                              }),
+                              icon: const Icon(Icons.close, size: 16),
+                              label: const Text('Xóa ngày sinh'),
+                            ),
+                          ),
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<int>(
+                          initialValue: gender,
+                          decoration: _decoration('Giới tính'),
+                          items: const [
+                            DropdownMenuItem(
+                              value: 0,
+                              child: Text('Chưa chọn'),
+                            ),
+                            DropdownMenuItem(value: 1, child: Text('Nam')),
+                            DropdownMenuItem(value: 2, child: Text('Nữ')),
+                          ],
+                          onChanged: (value) => setState(() {
+                            gender = value ?? 0;
+                            success = null;
+                          }),
+                        ),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _idNumberController,
+                          textCapitalization: TextCapitalization.characters,
+                          textInputAction: TextInputAction.done,
+                          decoration: _decoration(
+                            'CCCD / CMND / hộ chiếu',
+                            suffixIcon: const Icon(Icons.badge_outlined),
+                          ),
+                          validator: (value) {
+                            final id = value?.trim() ?? '';
+                            if (id.isEmpty ||
+                                RegExp(r'^\d{9}$|^\d{12}$').hasMatch(id) ||
+                                RegExp(
+                                  r'^[A-Za-z][A-Za-z0-9]{5,11}$',
+                                ).hasMatch(id)) {
+                              return null;
+                            }
+                            return 'Nhập CMND 9 số, CCCD 12 số hoặc hộ chiếu hợp lệ.';
+                          },
+                          onChanged: (_) => setState(() => success = null),
+                        ),
+                      ],
+                    ),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 54,
+                      child: FilledButton.icon(
+                        onPressed: saving || uploadingAvatar ? null : _save,
+                        icon: saving
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.save_outlined),
+                        label: Text(saving ? 'Đang lưu…' : 'Lưu hồ sơ'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primaryDark,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
                           ),
                         ),
                       ),
                     ),
-                    if (dateOfBirth != null)
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: () => setState(() {
-                            dateOfBirth = null;
-                            success = null;
-                          }),
-                          icon: const Icon(Icons.close, size: 16),
-                          label: const Text('Xóa ngày sinh'),
+                    const SizedBox(height: 20),
+                    _SectionCard(
+                      icon: Icons.lock_outline,
+                      title: 'Thông tin tài khoản',
+                      subtitle: 'Tài khoản dùng để đăng nhập RaceDay',
+                      children: [
+                        _ReadOnlyField(
+                          label: 'Email tài khoản',
+                          value: email.isEmpty ? 'Chưa cập nhật' : email,
+                          icon: Icons.mail_outline,
                         ),
-                      ),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<int>(
-                      initialValue: gender,
-                      decoration: _decoration('Giới tính'),
-                      items: const [
-                        DropdownMenuItem(value: 0, child: Text('Chưa chọn')),
-                        DropdownMenuItem(value: 1, child: Text('Nam')),
-                        DropdownMenuItem(value: 2, child: Text('Nữ')),
+                        const SizedBox(height: 12),
+                        const _ReadOnlyField(
+                          label: 'Vai trò',
+                          value: 'Vận động viên',
+                          icon: Icons.directions_run,
+                        ),
                       ],
-                      onChanged: (value) => setState(() {
-                        gender = value ?? 0;
-                        success = null;
-                      }),
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _idNumberController,
-                      textCapitalization: TextCapitalization.characters,
-                      textInputAction: TextInputAction.done,
-                      decoration: _decoration(
-                        'CCCD / CMND / hộ chiếu',
-                        suffixIcon: const Icon(Icons.badge_outlined),
-                      ),
-                      validator: (value) {
-                        final id = value?.trim() ?? '';
-                        if (id.isEmpty ||
-                            RegExp(r'^\d{9}$|^\d{12}$').hasMatch(id) ||
-                            RegExp(
-                              r'^[A-Za-z][A-Za-z0-9]{5,11}$',
-                            ).hasMatch(id)) {
-                          return null;
-                        }
-                        return 'Nhập CMND 9 số, CCCD 12 số hoặc hộ chiếu hợp lệ.';
-                      },
-                      onChanged: (_) => setState(() => success = null),
                     ),
                   ],
                 ),
-                const SizedBox(height: 2),
-                _SectionCard(
-                  icon: Icons.lock_outline,
-                  title: 'Thông tin tài khoản',
-                  subtitle: 'Thông tin đăng nhập không thể sửa tại đây',
-                  children: [
-                    _ReadOnlyField(
-                      label: 'Tên đăng nhập',
-                      value:
-                          fields['username']?.toString() ??
-                          widget.user.username,
-                      icon: Icons.alternate_email,
-                    ),
-                    const SizedBox(height: 12),
-                    _ReadOnlyField(
-                      label: 'Vai trò',
-                      value: 'Vận động viên',
-                      icon: Icons.directions_run,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: FilledButton.icon(
-                    onPressed: saving || uploadingAvatar ? null : _save,
-                    icon: saving
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.save_outlined),
-                    label: Text(saving ? 'Đang lưu…' : 'Lưu hồ sơ'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Thông tin cá nhân sẽ được điền sẵn khi bạn đăng ký giải.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -543,129 +501,139 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
 class _ProfileHeader extends StatelessWidget {
   final String name;
   final String username;
-  final String email;
+  final String avatarUrl;
   final int completedFields;
   final double progress;
+  final bool uploadingAvatar;
+  final VoidCallback? onAvatar;
+  final VoidCallback onChangePassword;
 
   const _ProfileHeader({
     required this.name,
     required this.username,
-    required this.email,
+    required this.avatarUrl,
     required this.completedFields,
     required this.progress,
+    required this.uploadingAvatar,
+    required this.onAvatar,
+    required this.onChangePassword,
   });
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        colors: [Color(0xFFFF713D), Color(0xFFE94712)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+  Widget build(BuildContext context) {
+    const secondary = Color(0xFFDCE5F2);
+    const avatarPlaceholder = ColoredBox(
+      color: AppColors.primaryLight,
+      child: Icon(Icons.person_outline_rounded, color: AppColors.primaryDark),
+    );
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppColors.textPrimary, Color(0xFF28405C)],
+          begin: Alignment.centerLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
       ),
-      borderRadius: BorderRadius.circular(22),
-      boxShadow: [
-        BoxShadow(
-          color: AppColors.primary.withValues(alpha: 0.2),
-          blurRadius: 22,
-          offset: const Offset(0, 10),
-        ),
-      ],
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 58,
-              height: 58,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withValues(alpha: 0.55)),
-              ),
-              child: const Icon(
-                Icons.directions_run,
-                color: Colors.white,
-                size: 29,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
+            Row(
+              children: [
+                SizedBox.square(
+                  dimension: 54,
+                  child: ClipOval(
+                    child: avatarUrl.isEmpty
+                        ? avatarPlaceholder
+                        : Image.network(
+                            avatarUrl,
+                            cacheWidth: 216,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => avatarPlaceholder,
+                          ),
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    '@$username',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.84),
-                      fontSize: 13,
-                    ),
-                  ),
-                  if (email.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      email,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.84),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Độ hoàn thiện hồ sơ',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
                 ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        '@$username',
+                        style: const TextStyle(color: secondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Độ hoàn thiện hồ sơ',
+                    style: TextStyle(color: secondary),
+                  ),
+                ),
+                Text(
+                  '$completedFields/5',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 5,
+                backgroundColor: const Color(0xFF405570),
+                color: const Color(0xFFFFA77F),
+                semanticsLabel: 'Độ hoàn thiện hồ sơ',
               ),
             ),
-            Text(
-              '$completedFields/5',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-              ),
+            const SizedBox(height: 7),
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton.icon(
+                  onPressed: onAvatar,
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    disabledForegroundColor: secondary,
+                  ),
+                  icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+                  label: Text(
+                    uploadingAvatar ? 'Đang tải ảnh…' : 'Đổi ảnh đại diện',
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: onChangePassword,
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  icon: const Icon(Icons.lock_outline_rounded, size: 18),
+                  label: const Text('Đổi mật khẩu'),
+                ),
+              ],
             ),
           ],
         ),
-        const SizedBox(height: 9),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: LinearProgressIndicator(
-            value: progress,
-            minHeight: 7,
-            backgroundColor: Colors.white.withValues(alpha: 0.28),
-            color: Colors.white,
-          ),
-        ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _SectionCard extends StatelessWidget {

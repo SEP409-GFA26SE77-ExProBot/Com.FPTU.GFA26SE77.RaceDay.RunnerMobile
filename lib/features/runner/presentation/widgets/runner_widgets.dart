@@ -29,6 +29,7 @@ class RunnerPanel extends StatelessWidget {
   Widget build(BuildContext context) => Card(
     margin: const EdgeInsets.only(bottom: 16),
     elevation: 0,
+    color: AppColors.surface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
       side: const BorderSide(color: AppColors.border),
@@ -47,6 +48,33 @@ class RunnerPanel extends StatelessWidget {
           const SizedBox(height: 12),
           ...children,
         ],
+      ),
+    ),
+  );
+}
+
+class RunnerActionBar extends StatelessWidget {
+  final Widget child;
+
+  const RunnerActionBar({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      color: AppColors.surface,
+      border: Border(top: BorderSide(color: AppColors.border)),
+    ),
+    child: SafeArea(
+      top: false,
+      child: Align(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 700),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+            child: child,
+          ),
+        ),
       ),
     ),
   );
@@ -156,11 +184,11 @@ class RaceImage extends StatelessWidget {
     final placeholder = Container(
       height: height,
       width: double.infinity,
-      color: AppColors.primaryLight,
-      child: const Icon(
-        Icons.directions_run,
-        size: 64,
-        color: AppColors.primary,
+      color: AppColors.surfaceMuted,
+      child: Icon(
+        Icons.directions_run_rounded,
+        size: (height * 0.44).clamp(24, 48).toDouble(),
+        color: AppColors.textMuted,
       ),
     );
     if (url == null || url!.isEmpty) return placeholder;

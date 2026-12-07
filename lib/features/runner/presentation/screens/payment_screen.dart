@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../../authentication/domain/entities/user_entity.dart';
 import '../../domain/runner_repository.dart';
 import '../controllers/payment_controller.dart';
@@ -103,7 +104,7 @@ class _PaymentScreenState extends State<PaymentScreen>
     }
   }
 
-  Widget _transfer(String label, String? value) {
+  Widget _transfer(String label, String? value, {String? copyValue}) {
     if (value == null || value.isEmpty) return const SizedBox.shrink();
     return Row(
       children: [
@@ -111,7 +112,7 @@ class _PaymentScreenState extends State<PaymentScreen>
         IconButton(
           tooltip: 'Sao chép $label',
           onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: value));
+            await Clipboard.setData(ClipboardData(text: copyValue ?? value));
             if (mounted) {
               ScaffoldMessenger.of(
                 context,
@@ -128,9 +129,66 @@ class _PaymentScreenState extends State<PaymentScreen>
   Widget build(BuildContext context) {
     final r = controller.registration;
     final p = controller.payment;
-    final pending = r?.status == 'pending_payment' && p?.status == 'pending';
+    final pending =
+        r?.status == 'pending_payment' && p != null && p.status == 'pending';
+    final canCancel =
+        controller.verified &&
+        r?.status == 'pending_payment' &&
+        p?.paid != true;
+    final mock = controller.isMock && pending;
+    final primaryButton = FilledButton.styleFrom(
+      backgroundColor: AppColors.primaryDark,
+      minimumSize: const Size(0, 48),
+    );
+
     return Scaffold(
+      backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(title: const Text('Thanh toán VietQR')),
+      bottomNavigationBar: r == null
+          ? null
+          : RunnerActionBar(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (r.status == 'pending_payment')
+                    FilledButton.icon(
+                      style: primaryButton,
+                      onPressed: controller.busy
+                          ? null
+                          : () => controller.refresh(prepareCheckout: true),
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Kiểm tra thanh toán'),
+                    )
+                  else
+                    FilledButton(
+                      style: primaryButton,
+                      onPressed: () => Navigator.pop(
+                        context,
+                        r.status == 'cancelled'
+                            ? PaymentOutcome.cancelled
+                            : PaymentOutcome.paid,
+                      ),
+                      child: const Text('Về chi tiết đăng ký'),
+                    ),
+                  if (r.status != 'pending_payment')
+                    TextButton(
+                      onPressed: controller.busy
+                          ? null
+                          : () => controller.refresh(prepareCheckout: true),
+                      child: const Text('Kiểm tra thanh toán'),
+                    ),
+                  if (canCancel)
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.textSecondary,
+                      ),
+                      onPressed: controller.busy ? null : _cancel,
+                      child: const Text('Hủy thanh toán'),
+                    ),
+                ],
+              ),
+            ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 700),
@@ -144,23 +202,59 @@ class _PaymentScreenState extends State<PaymentScreen>
                   onRetry: () => controller.refresh(),
                 ),
               if (r != null) ...[
-                RunnerPanel(
-                  title: r.eventName,
-                  children: [
-                    StatusPill(r.statusLabel),
-                    infoLine('Cự ly', r.distanceLabel),
-                    infoLine('Runner', r.fullName),
-                    infoLine('Mã đăng ký', r.id),
-                    infoLine('Tổng thanh toán', money(r.price, r.currency)),
-                  ],
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.textPrimary,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          r.eventName,
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                        if (r.distanceLabel.isNotEmpty)
+                          Text(
+                            r.distanceLabel,
+                            style: const TextStyle(color: Color(0xFFDCE5F2)),
+                          ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Tổng thanh toán',
+                          style: TextStyle(color: Color(0xFFDCE5F2)),
+                        ),
+                        Text(
+                          money(
+                            p?.amount ?? r.price,
+                            p?.currency ?? r.currency,
+                          ),
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                        const SizedBox(height: 10),
+                        StatusPill(r.statusLabel),
+                      ],
+                    ),
+                  ),
                 ),
+                const SizedBox(height: 12),
                 if (controller.needsReconciliation)
                   const RunnerNotice(
                     'Đã nhận thanh toán, đăng ký đang cần xử lý. Vui lòng liên hệ Ban tổ chức và cung cấp mã đăng ký.',
                   ),
                 if (r.status == 'pending_approval')
                   const RunnerNotice(
-                    'Đã thanh toán — chờ BTC duyệt hồ sơ. BIB và QR sẽ xuất hiện trong vé sau khi được duyệt.',
+                    'Đã thanh toán — chờ BTC duyệt hồ sơ. BIB và QR sẽ xuất hiện sau khi được duyệt.',
                   ),
                 if (r.status == 'confirmed')
                   const RunnerNotice(
@@ -168,53 +262,17 @@ class _PaymentScreenState extends State<PaymentScreen>
                   ),
                 if (r.status == 'cancelled' && !controller.needsReconciliation)
                   const RunnerNotice('Đăng ký đã được hủy.'),
-                if (pending && p!.qrCode?.isNotEmpty == true)
-                  RunnerPanel(
-                    title: 'Quét mã để thanh toán',
-                    children: [
-                      Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 280),
-                          child: AspectRatio(
-                            aspectRatio: 1,
-                            child: QrImageView(
-                              key: const Key('payment-qr'),
-                              data: p.qrCode!,
-                              backgroundColor: Colors.white,
-                              padding: const EdgeInsets.all(16),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const Text(
-                        'Mở ứng dụng ngân hàng để quét VietQR hoặc chuyển khoản theo thông tin bên dưới.',
-                      ),
-                      _transfer('Chủ tài khoản', p.accountName),
-                      _transfer('Số tài khoản', p.accountNumber),
-                      _transfer('Mã ngân hàng (BIN)', p.bin),
-                      _transfer('Số tiền (VND)', p.amount.toString()),
-                      _transfer('Nội dung chuyển khoản', p.transferDescription),
-                    ],
-                  ),
-                if (pending &&
-                    p!.qrCode?.isNotEmpty != true &&
-                    p.checkoutUrl != null)
-                  FilledButton.icon(
-                    onPressed: controller.canPay
-                        ? () => openExternal(context, p.checkoutUrl!)
-                        : null,
-                    icon: const Icon(Icons.open_in_new),
-                    label: const Text('Mở PayOS'),
-                  ),
-                if (pending)
+                if (mock) ...[
                   const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
+                    padding: EdgeInsets.only(bottom: 8),
                     child: Text(
-                      'Đang chờ thanh toán · Tự động kiểm tra mỗi 3,5 giây.',
-                      textAlign: TextAlign.center,
+                      'Chế độ thử nghiệm — không chuyển tiền thật',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                if (controller.isMock && pending) ...[
                   OutlinedButton.icon(
                     key: const Key('mock-pay'),
                     onPressed: controller.canPay
@@ -223,38 +281,70 @@ class _PaymentScreenState extends State<PaymentScreen>
                     icon: const Icon(Icons.science_outlined),
                     label: const Text('Test thanh toán thành công'),
                   ),
-                  const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: Text(
-                      'Chế độ thử nghiệm — không chuyển tiền thật',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
+                  const SizedBox(height: 10),
                 ],
-                OutlinedButton.icon(
-                  onPressed: controller.busy
-                      ? null
-                      : () => controller.refresh(prepareCheckout: true),
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Kiểm tra thanh toán'),
-                ),
-                if (controller.verified &&
-                    r.status == 'pending_payment' &&
-                    p?.paid != true)
-                  TextButton(
-                    onPressed: controller.busy ? null : _cancel,
-                    child: const Text('Hủy thanh toán'),
+                if (pending && p.qrCode?.isNotEmpty == true)
+                  RunnerPanel(
+                    title: mock
+                        ? 'Mã VietQR thử nghiệm'
+                        : 'Quét mã để thanh toán',
+                    children: [
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 260),
+                          child: AspectRatio(
+                            aspectRatio: 1,
+                            child: QrImageView(
+                              key: const Key('payment-qr'),
+                              data: p.qrCode!,
+                              backgroundColor: Colors.white,
+                              padding: const EdgeInsets.all(12),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (!mock)
+                        const Text(
+                          'Quét VietQR trong ứng dụng ngân hàng hoặc chuyển khoản theo thông tin bên dưới.',
+                        ),
+                      const Divider(color: AppColors.border),
+                      _transfer('Chủ tài khoản', p.accountName),
+                      _transfer('Số tài khoản', p.accountNumber),
+                      _transfer('Mã ngân hàng (BIN)', p.bin),
+                      _transfer(
+                        'Số tiền (VND)',
+                        money(p.amount, p.currency),
+                        copyValue: p.amount.toStringAsFixed(0),
+                      ),
+                      _transfer('Nội dung chuyển khoản', p.transferDescription),
+                    ],
                   ),
-                if (r.status != 'pending_payment')
-                  TextButton(
-                    onPressed: () => Navigator.pop(
-                      context,
-                      r.status == 'cancelled'
-                          ? PaymentOutcome.cancelled
-                          : PaymentOutcome.paid,
+                if (pending &&
+                    p.qrCode?.isNotEmpty != true &&
+                    p.checkoutUrl != null)
+                  FilledButton.icon(
+                    style: primaryButton,
+                    onPressed: controller.canPay
+                        ? () => openExternal(context, p.checkoutUrl!)
+                        : null,
+                    icon: const Icon(Icons.open_in_new),
+                    label: const Text('Mở PayOS'),
+                  ),
+                if (pending)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'Đang chờ thanh toán · Tự động kiểm tra mỗi 3,5 giây.',
+                      style: TextStyle(color: AppColors.textSecondary),
                     ),
-                    child: const Text('Về chi tiết đăng ký'),
                   ),
+                RunnerPanel(
+                  title: 'Thông tin đơn',
+                  children: [
+                    infoLine('Runner', r.fullName),
+                    infoLine('Mã đăng ký', r.id),
+                  ],
+                ),
               ],
             ],
           ),

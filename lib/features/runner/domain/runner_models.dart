@@ -102,6 +102,29 @@ class Registration {
       : status;
   bool get finished =>
       status == 'finished' && (raceStatus == null || raceStatus == 'finished');
+  DateTime? get _chipStartAt =>
+      DateTime.tryParse(data['startChipAtUtc']?.toString() ?? '');
+  DateTime? get _startAt =>
+      DateTime.tryParse(data['startedAtUtc']?.toString() ?? '');
+  DateTime? get _finishAt =>
+      DateTime.tryParse(data['finishedAtUtc']?.toString() ?? '');
+  DateTime? get raceParticipationAt => _chipStartAt ?? _finishAt ?? _startAt;
+
+  bool get participatedInRace {
+    if (!['confirmed', 'finished'].contains(status) || raceStatus == 'dns') {
+      return false;
+    }
+    // Older responses used startedAtUtc for the start read. Current responses
+    // may set it at gun time, even when a runner never crossed the start mat.
+    final recordedStart =
+        _chipStartAt != null ||
+        (!data.containsKey('startChipAtUtc') && _startAt != null);
+    return displayStatus == 'finished' ||
+        displayStatus == 'dnf' ||
+        recordedStart ||
+        _finishAt != null;
+  }
+
   bool get hasTicket =>
       ['confirmed', 'finished'].contains(status) &&
       (bib?.isNotEmpty ?? false) &&

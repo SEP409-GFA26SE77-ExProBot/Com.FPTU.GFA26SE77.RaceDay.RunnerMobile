@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../../../core/domain/event_lifecycle.dart';
 import '../../../authentication/domain/entities/user_entity.dart';
 import '../../domain/runner_models.dart';
@@ -170,11 +171,16 @@ class _EventDetailScreenState extends State<EventDetailScreen>
         r != null &&
         (existing != null || (r.acceptsAt(now) && selectedId != null));
     return Scaffold(
+      backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(title: const Text('Chi tiết giải')),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
+      bottomNavigationBar: RunnerActionBar(
+        child: SizedBox(
+          width: double.infinity,
           child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primaryDark,
+              minimumSize: const Size(0, 46),
+            ),
             onPressed: enabled ? _action : null,
             child: Text(
               existing != null
@@ -182,6 +188,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                         ? 'Xem vé của tôi'
                         : 'Xem đăng ký của tôi')
                   : 'Đăng ký cự ly đã chọn',
+              textAlign: TextAlign.center,
             ),
           ),
         ),

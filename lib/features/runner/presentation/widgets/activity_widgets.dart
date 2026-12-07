@@ -19,7 +19,12 @@ class ActivityResource<T> extends StatefulWidget {
 
 class _ActivityResourceState<T> extends State<ActivityResource<T>> {
   late Future<T> future = widget.load();
-  void reload() => setState(() => future = widget.load());
+  void reload() {
+    final next = widget.load();
+    setState(() {
+      future = next;
+    });
+  }
   @override
   Widget build(BuildContext context) => FutureBuilder<T>(
     future: future,

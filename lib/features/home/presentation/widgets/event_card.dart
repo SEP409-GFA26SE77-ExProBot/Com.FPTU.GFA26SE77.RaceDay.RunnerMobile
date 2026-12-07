@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
-import '../../domain/entities/event_entity.dart';
+import '../../../../core/domain/event_lifecycle.dart';
 import '../../../runner/presentation/widgets/runner_widgets.dart';
+import '../../domain/entities/event_entity.dart';
 
 class EventCard extends StatelessWidget {
   final EventEntity event;
@@ -17,27 +18,23 @@ class EventCard extends StatelessWidget {
 
   String _dateText() {
     final start = calendarDate(event.date);
-    if (event.endDate == null || event.endDate == event.date) {
-      return start;
-    }
+    if (event.endDate == null || event.endDate == event.date) return start;
     return '$start – ${calendarDate(event.endDate)}';
   }
 
   @override
   Widget build(BuildContext context) {
     final status = statusLabel ?? event.statusDisplay;
-
-    // Distances: up to 3 items, remainder as +N
-    final distances = event.distanceTypes;
-    final displayDistances = distances.take(3).toList();
-    final remainingCount = distances.length - displayDistances.length;
+    final registrationOpen = status == EventRegistrationState.open.label;
+    final distances = event.distanceTypes.take(3).toList();
+    final remaining = event.distanceTypes.length - distances.length;
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: EdgeInsets.zero,
       elevation: 0,
       color: AppColors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         side: const BorderSide(color: AppColors.border),
       ),
       clipBehavior: Clip.antiAlias,
@@ -48,154 +45,72 @@ class EventCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Left: Compact Thumbnail Image (92x92)
               SizedBox(
-                width: 92,
-                height: 92,
+                width: 72,
+                height: 76,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: RaceImage(event.bannerImage, height: 92),
+                  child: RaceImage(event.bannerImage, height: 76),
                 ),
               ),
               const SizedBox(width: 12),
-
-              // Right: Event Details
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Event name (max 2 lines)
                     Text(
                       event.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
                         height: 1.25,
                         color: AppColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 4),
-
-                    // Date (1-2 lines)
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.calendar_today_outlined,
-                          size: 13,
-                          color: AppColors.textMuted,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            _dateText(),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-
-                    // Location (max 2 lines)
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.location_on_outlined,
-                          size: 13,
-                          color: AppColors.textMuted,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            event.location,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                     const SizedBox(height: 6),
-
-                    // Distances + Status
+                    _metadata(Icons.calendar_today_outlined, _dateText()),
+                    const SizedBox(height: 3),
+                    _metadata(Icons.location_on_outlined, event.location),
+                    const SizedBox(height: 9),
                     Wrap(
-                      spacing: 4,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 5,
+                      runSpacing: 5,
                       children: [
-                        ...displayDistances.map(
-                          (d) => Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceMuted,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: Text(
-                              d,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ),
+                        _tag(
+                          status,
+                          registrationOpen
+                              ? AppColors.successBg
+                              : AppColors.surfaceMuted,
+                          registrationOpen
+                              ? const Color(0xFF166534)
+                              : AppColors.textSecondary,
                         ),
-                        if (remainingCount > 0)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceMuted,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: Text(
-                              '+$remainingCount',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textMuted,
-                              ),
-                            ),
+                        for (final distance in distances)
+                          _tag(
+                            distance,
+                            AppColors.surfaceMuted,
+                            AppColors.textSecondary,
                           ),
-                        const SizedBox(width: 4),
-                        // Status pill with multi-line wrap support
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
+                        if (remaining > 0)
+                          _tag(
+                            '+$remaining',
+                            AppColors.surfaceMuted,
+                            AppColors.textSecondary,
                           ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryLight,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            status,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppColors.primaryDark,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
                       ],
                     ),
                   ],
+                ),
+              ),
+              const SizedBox(width: 3),
+              const Padding(
+                padding: EdgeInsets.only(top: 3),
+                child: Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.textMuted,
+                  size: 19,
                 ),
               ),
             ],
@@ -204,4 +119,41 @@ class EventCard extends StatelessWidget {
       ),
     );
   }
+
+  Widget _metadata(IconData icon, String text) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(top: 1),
+        child: Icon(icon, size: 14, color: AppColors.textMuted),
+      ),
+      const SizedBox(width: 5),
+      Expanded(
+        child: Text(
+          text,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        ),
+      ),
+    ],
+  );
+
+  Widget _tag(String text, Color background, Color foreground) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(6),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: foreground,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+  );
 }

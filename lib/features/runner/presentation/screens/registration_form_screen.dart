@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../../../core/errors/app_exceptions.dart';
 import '../../../authentication/domain/entities/user_entity.dart';
 import '../../data/registration_draft_store.dart';
@@ -480,6 +481,25 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     }
   }
 
+  InputDecoration _inputDecoration(String key, String? label) {
+    const border = OutlineInputBorder(
+      borderRadius: BorderRadius.all(Radius.circular(12)),
+      borderSide: BorderSide(color: AppColors.border),
+    );
+    return InputDecoration(
+      labelText: label,
+      errorText: errors[key],
+      errorMaxLines: 3,
+      filled: true,
+      fillColor: AppColors.surfaceMuted,
+      border: border,
+      enabledBorder: border,
+      focusedBorder: border.copyWith(
+        borderSide: const BorderSide(color: AppColors.primaryDark, width: 2),
+      ),
+    );
+  }
+
   Widget _field(String key) => Padding(
     padding: const EdgeInsets.only(bottom: 14),
     child: TextFormField(
@@ -497,15 +517,11 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           : key == 'idNumber'
           ? TextInputType.number
           : TextInputType.text,
-      decoration: InputDecoration(
-        labelText: labels[key],
-        errorText: errors[key],
-        errorMaxLines: 3,
+      decoration: _inputDecoration(key, labels[key]).copyWith(
         helperText: key == 'idNumber'
             ? 'Nếu chưa đủ tuổi, có thể điền CCCD/CMND của người giám hộ hoặc người liên hệ khẩn cấp (9 hoặc 12 chữ số).'
             : null,
         helperMaxLines: 4,
-        border: const OutlineInputBorder(),
         suffixIcon: key == 'dateOfBirth'
             ? const Icon(Icons.calendar_month)
             : null,
@@ -526,11 +542,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       key: ValueKey('$key-$value'),
       initialValue: allowEmpty ? value ?? '' : value,
       isExpanded: true,
-      decoration: InputDecoration(
-        labelText: label,
-        errorText: errors[key],
-        border: const OutlineInputBorder(),
-      ),
+      decoration: _inputDecoration(key, label),
       items: [
         if (allowEmpty)
           const DropdownMenuItem(
@@ -553,7 +565,10 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       ? const SizedBox.shrink()
       : Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Text(errors[key]!, style: const TextStyle(color: Colors.red)),
+          child: Text(
+            errors[key]!,
+            style: const TextStyle(color: AppColors.error),
+          ),
         );
 
   Widget _content() {
@@ -577,10 +592,13 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                   decoration: BoxDecoration(
                     border: Border.all(
                       color: distanceId == d.id
-                          ? Colors.deepOrange
-                          : Colors.grey.shade300,
+                          ? AppColors.primaryDark
+                          : AppColors.border,
                       width: distanceId == d.id ? 2 : 1,
                     ),
+                    color: distanceId == d.id
+                        ? AppColors.primaryLight
+                        : AppColors.surface,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -589,7 +607,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                         distanceId == d.id
                             ? Icons.radio_button_checked
                             : Icons.radio_button_off,
-                        color: Colors.deepOrange,
+                        color: AppColors.primaryDark,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -629,6 +647,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     }
     if (step == 1) {
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           RunnerPanel(
             title: 'Thông tin cá nhân',
@@ -667,6 +686,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     }
     if (step == 2) {
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           RunnerPanel(
             title: 'Thông tin y tế',
@@ -682,17 +702,20 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                 'Bệnh lý / tình trạng sức khỏe *',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              for (final entry in medicalOptions.entries)
+              for (final code in [
+                'none',
+                ...medicalOptions.keys.where((code) => code != 'none'),
+              ])
                 CheckboxListTile(
-                  key: Key('medical-${entry.key}'),
+                  key: Key('medical-$code'),
                   contentPadding: EdgeInsets.zero,
-                  value: medical.contains(entry.key),
-                  title: Text(entry.value),
+                  value: medical.contains(code),
+                  title: Text(medicalOptions[code]!),
                   controlAffinity: ListTileControlAffinity.leading,
                   onChanged: !editingEnabled
                       ? null
                       : (_) => setState(() {
-                          medical = toggleMedical(medical, entry.key);
+                          medical = toggleMedical(medical, code);
                           errors.remove('medicalCodes');
                         }),
                 ),
@@ -756,7 +779,40 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       );
     }
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        RunnerPanel(
+          title: 'Phương thức thanh toán',
+          children: [
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.qr_code_2),
+              title: Text('Quét mã QR ngân hàng (PayOS)'),
+            ),
+            Text(
+              reviewingPending
+                  ? 'Tiếp tục thanh toán sử dụng thông tin và số tiền đã lưu trong đơn.'
+                  : 'Giá tham khảo. Sau khi bấm Thanh toán, hệ thống tạo đơn và mở mã QR với số tiền đã chốt.',
+            ),
+            if (!reviewingPending)
+              CheckboxListTile(
+                key: const Key('payment-terms'),
+                contentPadding: EdgeInsets.zero,
+                value: terms,
+                controlAffinity: ListTileControlAffinity.leading,
+                onChanged: !editingEnabled
+                    ? null
+                    : (v) => setState(() {
+                        terms = v ?? false;
+                        errors.remove('paymentTermsAccepted');
+                      }),
+                title: const Text(
+                  'Tôi đã đọc, hiểu và chấp nhận quy định sự kiện cùng điều khoản thanh toán của RaceDay. *',
+                ),
+              ),
+            if (!reviewingPending) _error('paymentTermsAccepted'),
+          ],
+        ),
         RunnerPanel(
           title: 'Kiểm tra thông tin',
           children: [
@@ -787,47 +843,6 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
             ),
           ],
         ),
-        RunnerPanel(
-          title: 'Phương thức thanh toán',
-          children: [
-            const ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.qr_code_2),
-              title: Text('Quét mã QR ngân hàng (PayOS)'),
-            ),
-            Text(
-              money(
-                reviewingPending ? pending!.price : distance?.estimatedPrice,
-                reviewingPending
-                    ? pending!.currency
-                    : distance?.currency ?? 'VND',
-              ),
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            Text(
-              reviewingPending
-                  ? 'Tiếp tục thanh toán sử dụng thông tin và số tiền đã lưu trong đơn.'
-                  : 'Giá tham khảo. Sau khi bấm Thanh toán, hệ thống tạo đơn và mở mã QR với số tiền đã chốt.',
-            ),
-            if (!reviewingPending)
-              CheckboxListTile(
-                key: const Key('payment-terms'),
-                contentPadding: EdgeInsets.zero,
-                value: terms,
-                controlAffinity: ListTileControlAffinity.leading,
-                onChanged: !editingEnabled
-                    ? null
-                    : (v) => setState(() {
-                        terms = v ?? false;
-                        errors.remove('paymentTermsAccepted');
-                      }),
-                title: const Text(
-                  'Tôi đã đọc, hiểu và chấp nhận quy định sự kiện cùng điều khoản thanh toán của RaceDay. *',
-                ),
-              ),
-            if (!reviewingPending) _error('paymentTermsAccepted'),
-          ],
-        ),
       ],
     );
   }
@@ -836,6 +851,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   Widget build(BuildContext context) => PopScope(
     canPop: !busy,
     child: Scaffold(
+      backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(
         title: Text(
           resubmitting ? 'Chỉnh sửa & nộp lại' : 'Đăng ký tham gia giải',
@@ -843,50 +859,96 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       ),
       bottomNavigationBar: loading
           ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    if (step > (resubmitting ? 1 : 0)) ...[
-                      OutlinedButton(
-                        onPressed: busy
-                            ? null
-                            : () async {
-                                if (!reviewingPending) await _save();
-                                if (mounted) _changeStep(step - 1);
-                              },
-                        child: const Text('Quay lại'),
-                      ),
-                      const SizedBox(width: 12),
-                    ],
-                    Expanded(
-                      child: FilledButton(
-                        key: Key(
-                          reviewingPending ? 'resume-payment' : 'form-next',
-                        ),
-                        onPressed: busy || registrationCheckFailed
-                            ? null
-                            : reviewingPending
-                            ? _continuePayment
-                            : step < (resubmitting ? 2 : 3)
-                            ? _next
-                            : _submit,
-                        child: Text(
-                          busy
-                              ? 'Đang xử lý…'
-                              : reviewingPending
-                              ? 'Tiếp tục thanh toán'
-                              : step < (resubmitting ? 2 : 3)
-                              ? 'Tiếp tục'
-                              : resubmitting
-                              ? 'Nộp lại hồ sơ'
-                              : 'Thanh toán',
-                        ),
+          : RunnerActionBar(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (reviewingPending || (!resubmitting && step == 3))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              reviewingPending ? 'Số tiền đã chốt' : 'Tạm tính',
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              money(
+                                reviewingPending
+                                    ? pending!.price
+                                    : distance?.estimatedPrice,
+                                reviewingPending
+                                    ? pending!.currency
+                                    : distance?.currency ?? 'VND',
+                              ),
+                              textAlign: TextAlign.end,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: AppColors.textPrimary,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  Row(
+                    children: [
+                      if (step > (resubmitting ? 1 : 0)) ...[
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.textSecondary,
+                            minimumSize: const Size(0, 46),
+                          ),
+                          onPressed: busy
+                              ? null
+                              : () async {
+                                  if (!reviewingPending) await _save();
+                                  if (mounted) _changeStep(step - 1);
+                                },
+                          child: const Text('Quay lại'),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primaryDark,
+                            minimumSize: const Size(0, 46),
+                          ),
+                          key: Key(
+                            reviewingPending ? 'resume-payment' : 'form-next',
+                          ),
+                          onPressed: busy || registrationCheckFailed
+                              ? null
+                              : reviewingPending
+                              ? _continuePayment
+                              : step < (resubmitting ? 2 : 3)
+                              ? _next
+                              : _submit,
+                          child: Text(
+                            busy
+                                ? 'Đang xử lý…'
+                                : reviewingPending
+                                ? 'Tiếp tục thanh toán'
+                                : step < (resubmitting ? 2 : 3)
+                                ? 'Tiếp tục'
+                                : resubmitting
+                                ? 'Nộp lại hồ sơ'
+                                : 'Thanh toán',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
       body: loading
@@ -898,45 +960,60 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                   controller: scroll,
                   padding: const EdgeInsets.all(16),
                   children: [
-                    Text(
-                      widget.race.name,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 16),
-                    if (!resubmitting)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (var i = 0; i < steps.length; i++)
-                            Expanded(
-                              child: Column(
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.textPrimary,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.race.name,
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
+                            if (!resubmitting) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                'Bước ${step + 1}/${steps.length} · ${steps[step]}',
+                                style: const TextStyle(
+                                  color: Color(0xFFDCE5F2),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
                                 children: [
-                                  CircleAvatar(
-                                    radius: 16,
-                                    backgroundColor: i <= step
-                                        ? Colors.deepOrange
-                                        : Colors.grey.shade200,
-                                    child: Text(
-                                      '${i + 1}',
-                                      style: TextStyle(
-                                        color: i <= step
-                                            ? Colors.white
-                                            : Colors.black54,
+                                  for (var i = 0; i < steps.length; i++)
+                                    Expanded(
+                                      child: Container(
+                                        margin: EdgeInsets.only(
+                                          right: i == steps.length - 1 ? 0 : 6,
+                                        ),
+                                        height: 4,
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
+                                          color: i <= step
+                                              ? const Color(0xFFFFA77F)
+                                              : const Color(0xFF405570),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    steps[i],
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(fontSize: 11),
-                                  ),
                                 ],
                               ),
-                            ),
-                        ],
+                            ],
+                          ],
+                        ),
                       ),
-                    const SizedBox(height: 16),
+                    ),
+                    const SizedBox(height: 12),
                     if (busy) const LinearProgressIndicator(),
                     if (error != null)
                       RunnerNotice(

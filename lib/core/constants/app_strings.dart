@@ -4,13 +4,11 @@ class AppStrings {
   static const String appVersion = 'Phiên bản 1.0.0';
   
   static const String loginTitle = 'Đăng nhập';
-  static const String emailOrUsername = 'Email';
+  static const String emailOrUsername = 'Email hoặc tên đăng nhập';
   static const String emailPlaceholder = 'ten@email.com';
   static const String password = 'Mật khẩu';
   static const String forgotPassword = 'Quên mật khẩu?';
   static const String loginButton = 'Đăng nhập';
-  static const String orDivider = 'hoặc';
-  static const String googleLogin = 'Đăng nhập với Google';
   static const String noAccount = 'Chưa có tài khoản? ';
   static const String contactOrganizer = 'Liên hệ ban tổ chức';
   

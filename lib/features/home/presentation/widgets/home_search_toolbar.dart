@@ -108,7 +108,7 @@ class _HomeSearchToolbarState extends State<HomeSearchToolbar> {
                 decoration: InputDecoration(
                   hintText: 'Tìm tên giải, địa điểm',
                   hintStyle: const TextStyle(
-                    color: AppColors.textHint,
+                    color: AppColors.textMuted,
                     fontSize: 14,
                   ),
                   prefixIcon: const Icon(
@@ -134,38 +134,40 @@ class _HomeSearchToolbarState extends State<HomeSearchToolbar> {
           ),
           const SizedBox(width: 8),
 
-          // Filter Button with Badge
-          Material(
-            color: widget.activeFilterCount > 0
-                ? AppColors.primaryLight
-                : AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-            child: InkWell(
+          Tooltip(
+            message: 'Bộ lọc giải chạy',
+            child: Material(
+              color: widget.activeFilterCount > 0
+                  ? AppColors.primaryLight
+                  : AppColors.surface,
               borderRadius: BorderRadius.circular(12),
-              onTap: _openFilterWithFlush,
-              child: Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: widget.activeFilterCount > 0
-                        ? AppColors.primary
-                        : AppColors.border,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: _openFilterWithFlush,
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: widget.activeFilterCount > 0
+                          ? AppColors.primary
+                          : AppColors.border,
+                    ),
                   ),
-                ),
-                alignment: Alignment.center,
-                child: Badge.count(
-                  count: widget.activeFilterCount,
-                  isLabelVisible: widget.activeFilterCount > 0,
-                  backgroundColor: AppColors.primary,
-                  textColor: Colors.white,
-                  child: Icon(
-                    Icons.tune_rounded,
-                    color: widget.activeFilterCount > 0
-                        ? AppColors.primary
-                        : AppColors.textPrimary,
-                    size: 22,
+                  alignment: Alignment.center,
+                  child: Badge.count(
+                    count: widget.activeFilterCount,
+                    isLabelVisible: widget.activeFilterCount > 0,
+                    backgroundColor: AppColors.primary,
+                    textColor: Colors.white,
+                    child: Icon(
+                      Icons.tune_rounded,
+                      color: widget.activeFilterCount > 0
+                          ? AppColors.primary
+                          : AppColors.textPrimary,
+                      size: 22,
+                    ),
                   ),
                 ),
               ),
