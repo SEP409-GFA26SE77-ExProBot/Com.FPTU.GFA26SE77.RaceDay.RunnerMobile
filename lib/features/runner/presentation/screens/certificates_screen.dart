@@ -1,6 +1,8 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../data/runner_activity_api.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
@@ -17,6 +19,7 @@ class CertificatesScreen extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppColors.surfaceMuted,
     appBar: AppBar(title: const Text('Chứng nhận của tôi')),
     body: ActivityResource<List<Registration>>(
       load: repository.registrations,
@@ -35,17 +38,15 @@ class CertificatesScreen extends StatelessWidget {
                 'Chứng nhận xuất hiện khi bạn hoàn thành giải và có kết quả hợp lệ.',
               ),
             ...eligible.map(
-              (r) => Card(
-                child: ListTile(
-                  title: Text(r.eventName),
-                  subtitle: Text('${r.distanceLabel} · BIB ${r.bib ?? '—'}'),
-                  trailing: const Icon(Icons.workspace_premium),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          CertificateScreen(api: api, registrationId: r.id),
-                    ),
+              (r) => RunnerListCard(
+                title: r.eventName,
+                subtitle: Text('${r.distanceLabel} · BIB ${r.bib ?? '—'}'),
+                icon: Icons.workspace_premium_outlined,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        CertificateScreen(api: api, registrationId: r.id),
                   ),
                 ),
               ),
@@ -102,6 +103,7 @@ class _CertificateScreenState extends State<CertificateScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppColors.surfaceMuted,
     appBar: AppBar(title: const Text('Chứng nhận hoàn thành')),
     body: ActivityResource<Json?>(
       load: () => widget.api.certificate(widget.registrationId),
@@ -114,94 +116,108 @@ class _CertificateScreenState extends State<CertificateScreen> {
             ),
           );
         }
-        return ListView(
-          padding: const EdgeInsets.all(16),
+        return Column(
           children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 600),
-                child: RepaintBoundary(
-                  key: artwork,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: const Color(0xfffff8ef),
-                      border: Border.all(color: Colors.deepOrange, width: 3),
-                    ),
-                    child: Column(
-                      children: [
-                        const Icon(
-                          Icons.flag,
-                          color: Colors.deepOrange,
-                          size: 42,
-                        ),
-                        const Text(
-                          'RACEDAY',
-                          style: TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 4,
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 600),
+                      child: RepaintBoundary(
+                        key: artwork,
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: const Color(0xfffff8ef),
+                            border: Border.all(
+                              color: Colors.deepOrange,
+                              width: 3,
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              const Icon(
+                                Icons.flag,
+                                color: Colors.deepOrange,
+                                size: 42,
+                              ),
+                              const Text(
+                                'RACEDAY',
+                                style: TextStyle(
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 4,
+                                ),
+                              ),
+                              const SizedBox(height: 24),
+                              const Text(
+                                'CHỨNG NHẬN HOÀN THÀNH',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.deepOrange,
+                                ),
+                              ),
+                              const SizedBox(height: 24),
+                              const Text('Trao cho vận động viên'),
+                              const SizedBox(height: 8),
+                              Text(
+                                data['runnerName'] as String,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                data['eventName'] as String,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 20),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                '${data['distance']} · ${calendarDate(data['raceDate'] as String?)}',
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 20),
+                              Text('BIB ${data['bib'] ?? '—'}'),
+                              Text(
+                                'Thời gian: ${data['finishTime']}',
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Text('Pace: ${data['pace']} phút/km'),
+                              const SizedBox(height: 24),
+                              const Text(
+                                'Ghi nhận nỗ lực trên từng bước chạy.',
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 24),
-                        const Text(
-                          'CHỨNG NHẬN HOÀN THÀNH',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.deepOrange,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        const Text('Trao cho vận động viên'),
-                        const SizedBox(height: 8),
-                        Text(
-                          data['runnerName'] as String,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          data['eventName'] as String,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 20),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '${data['distance']} · ${calendarDate(data['raceDate'] as String?)}',
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 20),
-                        Text('BIB ${data['bib'] ?? '—'}'),
-                        Text(
-                          'Thời gian: ${data['finishTime']}',
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text('Pace: ${data['pace']} phút/km'),
-                        const SizedBox(height: 24),
-                        const Text(
-                          'Ghi nhận nỗ lực trên từng bước chạy.',
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
             ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: busy ? null : download,
-              icon: const Icon(Icons.download),
-              label: Text(busy ? 'Đang xuất ảnh…' : 'Lưu chứng nhận PNG'),
+            RunnerActionBar(
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: AppTheme.primaryAction,
+                  onPressed: busy ? null : download,
+                  icon: const Icon(Icons.download),
+                  label: Text(busy ? 'Đang xuất ảnh…' : 'Lưu chứng nhận PNG'),
+                ),
+              ),
             ),
           ],
         );

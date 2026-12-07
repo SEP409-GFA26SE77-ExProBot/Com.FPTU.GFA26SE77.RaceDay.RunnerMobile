@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../authentication/domain/entities/user_entity.dart';
 import '../../data/runner_activity_api.dart';
 import '../../domain/runner_models.dart';
@@ -56,6 +58,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppColors.surfaceMuted,
     appBar: AppBar(title: const Text('Thanh toán và hoàn tiền')),
     body: ActivityResource<(List<Json>, List<Json>)>(
       key: ValueKey(revision),
@@ -75,15 +78,14 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                 .firstOrNull;
             final registrationId = p['registrationId'] as String?;
             return RunnerPanel(
-              title: p['eventName'] as String? ?? 'Giao dịch ${p['id']}',
+              title: money(
+                p['amount'] as num?,
+                p['currency'] as String? ?? 'VND',
+              ),
               children: [
                 StatusPill(paymentStatus(p['status'])),
-                infoLine('Mã giao dịch', p['id'] as String?),
+                infoLine('Giải', p['eventName'] as String?),
                 infoLine('Cự ly', p['distanceName'] as String?),
-                infoLine(
-                  'Số tiền',
-                  money(p['amount'] as num?, p['currency'] as String? ?? 'VND'),
-                ),
                 infoLine(
                   'Ngày tạo',
                   localTime(
@@ -92,6 +94,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                     ),
                   ),
                 ),
+                infoLine('Mã giao dịch', p['id'] as String?),
                 if (refund != null) ...[
                   const Divider(),
                   Text('Yêu cầu hoàn: ${refundStatus(refund['status'])}'),
@@ -221,80 +224,115 @@ class _RefundScreenState extends State<RefundScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppColors.surfaceMuted,
     appBar: AppBar(title: const Text('Yêu cầu hoàn tiền')),
     body: ActivityResource<Json>(
       load: () => widget.api.refundQuote(widget.paymentId),
-      builder: (quote, reload) => ListView(
-        padding: const EdgeInsets.all(16),
+      builder: (quote, reload) => Column(
         children: [
-          RunnerPanel(
-            title: 'Chính sách hoàn tiền',
-            children: [
-              Text(
-                quote['policyNote'] as String? ??
-                    'Chỉ xem xét hoàn do lỗi hệ thống sau khi xác minh. Không hoàn vì lý do cá nhân.',
-              ),
-              infoLine('Đã thanh toán', money(quote['paidAmount'] as num?)),
-              infoLine('Số tiền đề nghị', money(quote['refundAmount'] as num?)),
-              const Text('Số tiền đề nghị chưa phải khoản hoàn đã được duyệt.'),
-            ],
-          ),
-          Form(
-            key: form,
-            child: Column(
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
               children: [
-                TextFormField(
-                  controller: reason,
-                  enabled: !busy,
-                  maxLength: 1000,
-                  minLines: 4,
-                  maxLines: 8,
-                  decoration: const InputDecoration(
-                    labelText: 'Mô tả lỗi hệ thống',
-                  ),
-                  validator: (v) =>
-                      v!.trim().length < 20 ? 'Mô tả ít nhất 20 ký tự.' : null,
+                RunnerPanel(
+                  title: 'Chính sách hoàn tiền',
+                  children: [
+                    Wrap(
+                      spacing: 24,
+                      children: [
+                        infoLine(
+                          'Đã thanh toán',
+                          money(quote['paidAmount'] as num?),
+                        ),
+                        infoLine(
+                          'Số tiền đề nghị',
+                          money(quote['refundAmount'] as num?),
+                        ),
+                      ],
+                    ),
+                    const Divider(),
+                    Text(
+                      quote['policyNote'] as String? ??
+                          'Chỉ xem xét hoàn do lỗi hệ thống sau khi xác minh. Không hoàn vì lý do cá nhân.',
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Số tiền đề nghị chưa phải khoản hoàn đã được duyệt.',
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
+                  ],
                 ),
-                TextFormField(
-                  controller: evidence,
-                  enabled: !busy,
-                  maxLength: 700,
-                  minLines: 2,
-                  maxLines: 5,
-                  decoration: const InputDecoration(
-                    labelText: 'Liên kết bằng chứng (không bắt buộc)',
+                Form(
+                  key: form,
+                  child: RunnerPanel(
+                    title: 'Thông tin yêu cầu',
+                    children: [
+                      TextFormField(
+                        controller: reason,
+                        enabled: !busy,
+                        maxLength: 1000,
+                        minLines: 4,
+                        maxLines: 8,
+                        decoration: AppTheme.formField('Mô tả lỗi hệ thống'),
+                        validator: (v) => v!.trim().length < 20
+                            ? 'Mô tả ít nhất 20 ký tự.'
+                            : null,
+                      ),
+                      TextFormField(
+                        controller: evidence,
+                        enabled: !busy,
+                        maxLength: 700,
+                        minLines: 2,
+                        maxLines: 5,
+                        decoration: AppTheme.formField(
+                          'Liên kết bằng chứng (không bắt buộc)',
+                        ),
+                        validator: (v) {
+                          final links = v!
+                              .split(RegExp(r'\s+'))
+                              .where((l) => l.isNotEmpty);
+                          return links.any((l) {
+                                final uri = Uri.tryParse(l);
+                                return uri == null ||
+                                    !['http', 'https'].contains(uri.scheme) ||
+                                    uri.host.isEmpty;
+                              })
+                              ? 'Nhập liên kết HTTP/HTTPS hợp lệ.'
+                              : null;
+                        },
+                      ),
+                      if (widget.repository != null)
+                        OutlinedButton.icon(
+                          onPressed: busy ? null : attach,
+                          icon: const Icon(Icons.attach_file),
+                          label: const Text('Tải file bằng chứng'),
+                        ),
+                    ],
                   ),
-                  validator: (v) {
-                    final links = v!
-                        .split(RegExp(r'\s+'))
-                        .where((l) => l.isNotEmpty);
-                    return links.any((l) {
-                          final uri = Uri.tryParse(l);
-                          return uri == null ||
-                              !['http', 'https'].contains(uri.scheme) ||
-                              uri.host.isEmpty;
-                        })
-                        ? 'Nhập liên kết HTTP/HTTPS hợp lệ.'
-                        : null;
-                  },
                 ),
               ],
             ),
           ),
-          if (widget.repository != null)
-            OutlinedButton.icon(
-              onPressed: busy ? null : attach,
-              icon: const Icon(Icons.attach_file),
-              label: const Text('Tải file bằng chứng'),
+          RunnerActionBar(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      error!,
+                      style: const TextStyle(color: AppColors.error),
+                    ),
+                  ),
+                FilledButton(
+                  style: AppTheme.primaryAction,
+                  onPressed: busy ? null : send,
+                  child: Text(busy ? 'Đang gửi…' : 'Gửi yêu cầu xác minh'),
+                ),
+              ],
             ),
-          if (error != null)
-            Text(
-              error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          FilledButton(
-            onPressed: busy ? null : send,
-            child: Text(busy ? 'Đang gửi…' : 'Gửi yêu cầu xác minh'),
           ),
         ],
       ),

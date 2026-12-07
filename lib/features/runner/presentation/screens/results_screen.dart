@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../data/runner_activity_api.dart';
 import '../../domain/runner_models.dart';
 import '../widgets/activity_widgets.dart';
@@ -7,10 +9,22 @@ import '../widgets/runner_widgets.dart';
 Widget resultCard(Json row) => RunnerPanel(
   title: '${row['eventName']} · ${row['distanceName']}',
   children: [
-    Text('${row['fullName']} · BIB ${row['bib'] ?? '—'}'),
-    infoLine('Xếp hạng', row['rank']?.toString()),
-    infoLine('Thời gian hoàn thành', row['totalTime'] as String?),
-    infoLine('Pace (phút/km)', row['pace'] as String?),
+    Text(
+      '${row['fullName']} · BIB ${row['bib'] ?? '—'}',
+      style: const TextStyle(color: AppColors.textSecondary),
+    ),
+    const Divider(height: 20),
+    Wrap(
+      spacing: 16,
+      runSpacing: 4,
+      children: [
+        if (row['rank'] case final rank?) infoLine('Xếp hạng', rank.toString()),
+        if (row['totalTime'] case final String time)
+          infoLine('Thời gian hoàn thành', time),
+        if (row['pace'] case final String pace)
+          infoLine('Pace (phút/km)', pace),
+      ],
+    ),
   ],
 );
 
@@ -19,6 +33,7 @@ class MyResultsScreen extends StatelessWidget {
   const MyResultsScreen({super.key, required this.api});
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppColors.surfaceMuted,
     appBar: AppBar(title: const Text('Thành tích của tôi')),
     body: ActivityResource<List<Json>>(
       load: api.myResults,
@@ -69,6 +84,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppColors.surfaceMuted,
     appBar: AppBar(title: const Text('Bảng xếp hạng')),
     body: ActivityResource<List<Json>>(
       load: distances,
@@ -76,86 +92,77 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         if (rows.isEmpty) {
           return const Center(child: RunnerNotice('Giải chưa có cự ly.'));
         }
-        return Column(
+        return ListView(
+          padding: const EdgeInsets.all(16),
           children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            RunnerPanel(
+              title: widget.eventName,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: distanceId,
+                  isExpanded: true,
+                  decoration: AppTheme.formField('Cự ly'),
+                  items: rows
+                      .map(
+                        (r) => DropdownMenuItem(
+                          value: r['id'] as String,
+                          child: Text('${r['type']} · ${r['distanceKm']} km'),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) => setState(() {
+                    distanceId = v;
+                    page = 1;
+                  }),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: {'All': 'Tất cả', 'Male': 'Nam', 'Female': 'Nữ'}
+                      .entries
+                      .map(
+                        (e) => ChoiceChip(
+                          label: Text(e.value),
+                          selected: gender == e.key,
+                          selectedColor: AppColors.primaryLight,
+                          checkmarkColor: AppColors.primaryDark,
+                          side: const BorderSide(color: AppColors.border),
+                          onSelected: (_) => setState(() {
+                            gender = e.key;
+                            page = 1;
+                          }),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+            ),
+            ActivityResource<ActivityPage>(
+              key: ValueKey('$distanceId:$gender:$page:$revision'),
+              load: () => widget.api.leaderboard(
+                widget.eventId,
+                distanceId!,
+                gender,
+                page: page,
+              ),
+              builder: (data, reload) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    widget.eventName,
-                    style: Theme.of(context).textTheme.titleMedium,
+                  TextButton.icon(
+                    onPressed: reload,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Cập nhật kết quả'),
                   ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: distanceId,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Cự ly',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: rows
-                        .map(
-                          (r) => DropdownMenuItem(
-                            value: r['id'] as String,
-                            child: Text('${r['type']} · ${r['distanceKm']} km'),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) => setState(() {
-                      distanceId = v;
-                      page = 1;
-                    }),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: {'All': 'Tất cả', 'Male': 'Nam', 'Female': 'Nữ'}
-                        .entries
-                        .map(
-                          (e) => ChoiceChip(
-                            label: Text(e.value),
-                            selected: gender == e.key,
-                            onSelected: (_) => setState(() {
-                              gender = e.key;
-                              page = 1;
-                            }),
-                          ),
-                        )
-                        .toList(),
+                  if (!data.published)
+                    const RunnerNotice('BTC chưa công bố kết quả cự ly này.')
+                  else if (data.items.isEmpty)
+                    const RunnerNotice('Chưa có kết quả phù hợp.'),
+                  ...data.items.map(resultCard),
+                  ActivityPager(
+                    data: data,
+                    onPage: (v) => setState(() => page = v),
                   ),
                 ],
-              ),
-            ),
-            Expanded(
-              child: ActivityResource<ActivityPage>(
-                key: ValueKey('$distanceId:$gender:$page:$revision'),
-                load: () => widget.api.leaderboard(
-                  widget.eventId,
-                  distanceId!,
-                  gender,
-                  page: page,
-                ),
-                builder: (data, reload) => ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    TextButton.icon(
-                      onPressed: reload,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Cập nhật kết quả'),
-                    ),
-                    if (!data.published)
-                      const RunnerNotice('BTC chưa công bố kết quả cự ly này.')
-                    else if (data.items.isEmpty)
-                      const RunnerNotice('Chưa có kết quả phù hợp.'),
-                    ...data.items.map(resultCard),
-                    ActivityPager(
-                      data: data,
-                      onPage: (v) => setState(() => page = v),
-                    ),
-                  ],
-                ),
               ),
             ),
           ],

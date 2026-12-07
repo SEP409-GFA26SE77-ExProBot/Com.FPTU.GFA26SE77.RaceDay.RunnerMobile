@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../../authentication/domain/entities/user_entity.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
@@ -32,6 +33,7 @@ class RaceHistoryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppColors.surfaceMuted,
     appBar: AppBar(title: const Text('Lịch sử giải chạy')),
     body: ActivityResource<List<Registration>>(
       load: _loadHistory,
@@ -49,34 +51,34 @@ class RaceHistoryScreen extends StatelessWidget {
           if (rows.isEmpty)
             const RunnerNotice('Chưa có giải chạy nào ghi nhận bạn tham gia.'),
           for (final registration in rows)
-            Card(
-              child: ListTile(
-                title: Text(registration.eventName),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (registration.distanceLabel.isNotEmpty)
-                      Text(registration.distanceLabel),
-                    if (registration.bib case final bib? when bib.isNotEmpty)
-                      Text('BIB $bib'),
-                    if (registration.raceParticipationAt case final date?)
-                      Text(calendarDate(date.toLocal().toIso8601String())),
-                    Text(
-                      registration.displayStatus == 'confirmed'
-                          ? 'Đã xuất phát'
-                          : registration.statusLabel,
-                    ),
-                  ],
-                ),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => RegistrationDetailScreen(
-                      registrationId: registration.id,
-                      user: user,
-                      repository: repository,
-                    ),
+            RunnerListCard(
+              title: registration.eventName,
+              icon: Icons.directions_run_rounded,
+              subtitle: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (registration.distanceLabel.isNotEmpty)
+                    Text(registration.distanceLabel),
+                  if (registration.bib case final bib? when bib.isNotEmpty)
+                    Text('BIB $bib'),
+                  if (registration.raceParticipationAt case final date?)
+                    Text(calendarDate(date.toLocal().toIso8601String())),
+                  const SizedBox(height: 6),
+                  StatusPill(
+                    registration.displayStatus == 'confirmed'
+                        ? 'Đã xuất phát'
+                        : registration.statusLabel,
+                  ),
+                ],
+              ),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => RegistrationDetailScreen(
+                    registrationId: registration.id,
+                    user: user,
+                    repository: repository,
                   ),
                 ),
               ),
