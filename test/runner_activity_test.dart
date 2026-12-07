@@ -20,8 +20,10 @@ import 'package:runner_mobile/features/runner/presentation/screens/course_screen
 import 'package:runner_mobile/features/runner/presentation/screens/payment_history_screen.dart';
 import 'package:runner_mobile/features/runner/presentation/screens/photos_screen.dart';
 import 'package:runner_mobile/features/runner/presentation/screens/results_screen.dart';
+import 'package:runner_mobile/features/runner/presentation/screens/race_history_screen.dart';
 import 'package:runner_mobile/features/runner/presentation/screens/registration_detail_screen.dart';
 import 'package:runner_mobile/features/runner/presentation/screens/runner_activity_screen.dart';
+import 'package:runner_mobile/features/runner/presentation/screens/runner_profile_screen.dart';
 import 'package:runner_mobile/features/runner/presentation/widgets/activity_widgets.dart';
 import 'support/fake_runner_repository.dart';
 
@@ -106,11 +108,162 @@ class RecordingFilePicker extends FilePickerPlatform {
   }
 }
 
+class _HistoryRepository extends FakeRunnerRepository {
+  final List<Registration> history = [];
+  bool offline = false;
+  String? openedRegistrationId;
+
+  @override
+  Future<List<Registration>> registrations() async {
+    if (offline) throw Exception('Mất kết nối');
+    return history;
+  }
+
+  @override
+  Future<Registration> registration(String id) async {
+    openedRegistrationId = id;
+    return history.firstWhere((registration) => registration.id == id);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
     dotenv.loadFromString(envString: 'API_URL=http://192.168.1.10:5080');
     ApiClient.onSessionExpired = null;
+  });
+
+  test('race history uses race evidence and supports legacy registrations', () {
+    final repo = _HistoryRepository();
+    Registration entry(Json fields) =>
+        Registration({...repo.reg.data, 'status': 'confirmed', ...fields});
+    const startedAt = '2026-08-05T07:00:00Z';
+
+    expect(entry({'raceStatus': 'finished'}).participatedInRace, isTrue);
+    expect(entry({'raceStatus': 'dnf'}).participatedInRace, isTrue);
+    expect(entry({'raceStatus': 'dq'}).participatedInRace, isFalse);
+    expect(
+      entry({
+        'raceStatus': 'dq',
+        'startChipAtUtc': startedAt,
+      }).participatedInRace,
+      isTrue,
+    );
+    expect(
+      entry({
+        'raceStatus': 'dq',
+        'finishedAtUtc': startedAt,
+      }).participatedInRace,
+      isTrue,
+    );
+    expect(
+      entry({
+        'raceStatus': 'dns',
+        'startedAtUtc': startedAt,
+      }).participatedInRace,
+      isFalse,
+    );
+    expect(
+      entry({
+        'raceStatus': 'running',
+        'startedAtUtc': startedAt,
+        'startChipAtUtc': null,
+      }).participatedInRace,
+      isFalse,
+    );
+    expect(
+      entry({
+        'raceStatus': 'running',
+        'startedAtUtc': startedAt,
+      }).participatedInRace,
+      isTrue,
+    );
+    expect(
+      entry({
+        'checkedInAtUtc': startedAt,
+        'kitCollectedAtUtc': startedAt,
+      }).participatedInRace,
+      isFalse,
+    );
+    expect(entry({'status': 'finished'}).participatedInRace, isTrue);
+    expect(entry({'status': 'pending_approval'}).participatedInRace, isFalse);
+  });
+
+  testWidgets(
+    'opens past races from Activity, newest first, and shows details',
+    (tester) async {
+      final repo = _HistoryRepository();
+      final snapshot = repo.reg.data;
+      repo.history.addAll([
+        Registration({
+          ...snapshot,
+          'id': 'older',
+          'eventName': 'Giải tháng tám',
+          'status': 'confirmed',
+          'raceStatus': 'dnf',
+          'startChipAtUtc': '2026-08-05T07:00:00Z',
+        }),
+        Registration({
+          ...snapshot,
+          'id': 'pending',
+          'eventName': 'Giải chỉ đăng ký',
+          'status': 'confirmed',
+        }),
+        Registration({
+          ...snapshot,
+          'id': 'newer',
+          'eventName': 'Giải tháng mười',
+          'status': 'finished',
+          'raceStatus': 'finished',
+          'finishedAtUtc': '2026-10-13T07:00:00Z',
+          'bibNumber': '50001',
+        }),
+      ]);
+      await show(
+        tester,
+        Scaffold(
+          body: RunnerActivityScreen(user: user, repository: repo),
+        ),
+      );
+      await tester.tap(find.text('Lịch sử giải chạy'));
+      await tester.pumpAndSettle();
+
+      final newer = find.text('Giải tháng mười');
+      final older = find.text('Giải tháng tám');
+      expect(
+        tester.getTopLeft(newer).dy,
+        lessThan(tester.getTopLeft(older).dy),
+      );
+      expect(find.text('Giải chỉ đăng ký'), findsNothing);
+      expect(find.text('BIB 50001'), findsOneWidget);
+      expect(find.text('Không hoàn thành (DNF)'), findsOneWidget);
+
+      await tester.tap(newer);
+      await tester.pumpAndSettle();
+      expect(find.text('Chi tiết đăng ký / Vé'), findsOneWidget);
+      expect(repo.openedRegistrationId, 'newer');
+    },
+  );
+
+  testWidgets('race history can retry a load and refresh empty data', (
+    tester,
+  ) async {
+    final repo = _HistoryRepository()..offline = true;
+    await show(tester, RaceHistoryScreen(user: user, repository: repo));
+    expect(find.textContaining('Mất kết nối'), findsOneWidget);
+    repo.offline = false;
+    await tapText(tester, 'Thử lại');
+    expect(find.textContaining('Chưa có giải chạy'), findsOneWidget);
+
+    repo.history.add(
+      Registration({
+        ...repo.reg.data,
+        'status': 'finished',
+        'eventName': 'Giải vừa cập nhật',
+      }),
+    );
+    await tapText(tester, 'Cập nhật lịch sử');
+    expect(find.text('Giải vừa cập nhật'), findsOneWidget);
   });
 
   test(
@@ -342,14 +495,20 @@ void main() {
   testWidgets(
     'eligible certificate exports actual PNG artwork to the file picker',
     (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 640);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      const runnerName = 'Nguyễn Hoàng Minh Anh Phương';
+      const eventName = 'RaceDay chạy bộ đường dài ven sông mùa đông';
       final original = FilePickerPlatform.instance;
       final picker = RecordingFilePicker();
       FilePickerPlatform.instance = picker;
       addTearDown(() => FilePickerPlatform.instance = original);
       final api = service(
         (_) => response({
-          'runnerName': 'Nguyễn An',
-          'eventName': 'RaceDay 5K',
+          'runnerName': runnerName,
+          'eventName': eventName,
           'distance': '5K',
           'raceDate': '2026-11-25',
           'bib': '50001',
@@ -358,6 +517,9 @@ void main() {
         }),
       );
       await show(tester, CertificateScreen(api: api, registrationId: 'r1'));
+      expect(find.text(runnerName), findsOneWidget);
+      expect(find.text(eventName), findsOneWidget);
+      expect(tester.takeException(), isNull);
       final button = find.widgetWithText(FilledButton, 'Lưu chứng nhận PNG');
       await tester.ensureVisible(button);
       await tester.pumpAndSettle();
@@ -710,7 +872,37 @@ void main() {
     },
   );
 
-  for (final width in [375.0, 768.0]) {
+  testWidgets('runner can save the personal form on a narrow profile screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = FakeRunnerRepository();
+    await show(
+      tester,
+      Scaffold(
+        body: RunnerProfileScreen(user: user, repository: repository),
+      ),
+    );
+
+    expect(find.text('Đổi ảnh đại diện'), findsOneWidget);
+    expect(find.text('Đổi mật khẩu'), findsOneWidget);
+    final scrollable = find.byType(Scrollable).first;
+    final name = find.byType(TextFormField).first;
+    await tester.scrollUntilVisible(name, 150, scrollable: scrollable);
+    await tester.enterText(name, 'Runner Updated');
+
+    final save = find.widgetWithText(FilledButton, 'Lưu hồ sơ');
+    await tester.scrollUntilVisible(save, 150, scrollable: scrollable);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(repository.profileData['fullName'], 'Runner Updated');
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final width in [320.0, 375.0, 768.0]) {
     testWidgets(
       'activity hub fits width $width with all feature destinations',
       (tester) async {
@@ -736,8 +928,45 @@ void main() {
         ]) {
           expect(find.text(text), findsOneWidget);
         }
+        final results = tester.getTopLeft(find.text('Thành tích'));
+        final certificates = tester.getTopLeft(find.text('Chứng nhận'));
+        expect(results.dy, certificates.dy);
+        expect(results.dx, lessThan(certificates.dx));
         expect(tester.takeException(), isNull);
       },
     );
   }
+
+  testWidgets('activity shortcuts stack on a small screen with larger text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await show(
+      tester,
+      Scaffold(
+        body: Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(1.6)),
+            child: RunnerActivityScreen(
+              user: user,
+              repository: FakeRunnerRepository(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.scrollUntilVisible(find.text('Thành tích'), 150);
+    final results = tester.getTopLeft(find.text('Thành tích'));
+    final certificates = tester.getTopLeft(find.text('Chứng nhận'));
+    expect(results.dx, certificates.dx);
+    expect(results.dy, lessThan(certificates.dy));
+    await tester.scrollUntilVisible(find.text('Khiếu nại'), 220);
+    expect(find.text('Khiếu nại').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

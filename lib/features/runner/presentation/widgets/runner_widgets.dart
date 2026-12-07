@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 
 String money(num? n, [String currency = 'VND']) => n == null
     ? 'Chưa có giá'
@@ -29,10 +30,8 @@ class RunnerPanel extends StatelessWidget {
   Widget build(BuildContext context) => Card(
     margin: const EdgeInsets.only(bottom: 16),
     elevation: 0,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-      side: const BorderSide(color: AppColors.border),
-    ),
+    color: AppColors.surface,
+    shape: AppTheme.surfaceShape,
     child: Padding(
       padding: const EdgeInsets.all(18),
       child: Column(
@@ -47,6 +46,81 @@ class RunnerPanel extends StatelessWidget {
           const SizedBox(height: 12),
           ...children,
         ],
+      ),
+    ),
+  );
+}
+
+class RunnerListCard extends StatelessWidget {
+  final String title;
+  final Widget subtitle;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const RunnerListCard({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.only(bottom: 12),
+    elevation: 0,
+    color: AppColors.surface,
+    shape: AppTheme.surfaceShape,
+    clipBehavior: Clip.antiAlias,
+    child: ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      leading: CircleAvatar(
+        backgroundColor: AppColors.primaryLight,
+        foregroundColor: AppColors.primaryDark,
+        child: Icon(icon, size: 20),
+      ),
+      title: Text(
+        title,
+        style: const TextStyle(
+          color: AppColors.textPrimary,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: subtitle,
+      ),
+      trailing: const Icon(
+        Icons.chevron_right_rounded,
+        color: AppColors.textMuted,
+      ),
+      onTap: onTap,
+    ),
+  );
+}
+
+class RunnerActionBar extends StatelessWidget {
+  final Widget child;
+
+  const RunnerActionBar({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      color: AppColors.surface,
+      border: Border(top: BorderSide(color: AppColors.border)),
+    ),
+    child: SafeArea(
+      top: false,
+      child: Align(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 700),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+            child: child,
+          ),
+        ),
       ),
     ),
   );
@@ -156,11 +230,11 @@ class RaceImage extends StatelessWidget {
     final placeholder = Container(
       height: height,
       width: double.infinity,
-      color: AppColors.primaryLight,
-      child: const Icon(
-        Icons.directions_run,
-        size: 64,
-        color: AppColors.primary,
+      color: AppColors.surfaceMuted,
+      child: Icon(
+        Icons.directions_run_rounded,
+        size: (height * 0.44).clamp(24, 48).toDouble(),
+        color: AppColors.textMuted,
       ),
     );
     if (url == null || url!.isEmpty) return placeholder;

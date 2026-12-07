@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../data/runner_activity_api.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
@@ -27,33 +29,40 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
   int page = 1, revision = 0;
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppColors.surfaceMuted,
     appBar: AppBar(title: const Text('Khiếu nại của tôi')),
-    floatingActionButton: FloatingActionButton.extended(
-      icon: const Icon(Icons.add),
-      label: const Text('Gửi khiếu nại'),
-      onPressed: () async {
-        final sent = await Navigator.push<bool>(
-          context,
-          MaterialPageRoute(
-            builder: (_) => CreateComplaintScreen(
-              api: widget.api,
-              repository: widget.repository,
-            ),
-          ),
-        );
-        if (mounted && sent == true) {
-          setState(() {
-            page = 1;
-            revision++;
-          });
-        }
-      },
+    bottomNavigationBar: RunnerActionBar(
+      child: SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          style: AppTheme.primaryAction,
+          icon: const Icon(Icons.add),
+          label: const Text('Gửi khiếu nại'),
+          onPressed: () async {
+            final sent = await Navigator.push<bool>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => CreateComplaintScreen(
+                  api: widget.api,
+                  repository: widget.repository,
+                ),
+              ),
+            );
+            if (mounted && sent == true) {
+              setState(() {
+                page = 1;
+                revision++;
+              });
+            }
+          },
+        ),
+      ),
     ),
     body: ActivityResource<ActivityPage>(
       key: ValueKey('$page:$revision'),
       load: () => widget.api.complaints(page: page),
       builder: (data, reload) => ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+        padding: const EdgeInsets.all(16),
         children: [
           TextButton.icon(
             onPressed: reload,
@@ -62,20 +71,24 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           ),
           if (data.items.isEmpty) const RunnerNotice('Bạn chưa có khiếu nại.'),
           ...data.items.map(
-            (r) => Card(
-              child: ListTile(
-                title: Text(r['title'] as String),
-                subtitle: Text(
-                  '${r['eventName']} · ${complaintStatus(r['status'])}',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ComplaintDetailScreen(
-                      api: widget.api,
-                      id: r['id'] as String,
-                    ),
+            (r) => RunnerListCard(
+              title: r['title'] as String,
+              icon: Icons.forum_outlined,
+              subtitle: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${r['eventName']}'),
+                  const SizedBox(height: 6),
+                  StatusPill(complaintStatus(r['status'])),
+                ],
+              ),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ComplaintDetailScreen(
+                    api: widget.api,
+                    id: r['id'] as String,
                   ),
                 ),
               ),
@@ -94,6 +107,7 @@ class ComplaintDetailScreen extends StatelessWidget {
   const ComplaintDetailScreen({super.key, required this.api, required this.id});
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppColors.surfaceMuted,
     appBar: AppBar(title: const Text('Chi tiết khiếu nại')),
     body: ActivityResource<Json>(
       load: () => api.complaint(id),
@@ -118,17 +132,13 @@ class ComplaintDetailScreen extends StatelessWidget {
                   DateTime.tryParse(r['createdAtUtc']?.toString() ?? ''),
                 ),
               ),
-              ...((r['evidenceLinks'] as List?) ?? []).map(
-                (link) => TextButton.icon(
+              for (final (index, link)
+                  in ((r['evidenceLinks'] as List?) ?? []).indexed)
+                OutlinedButton.icon(
                   onPressed: () => openExternal(context, link as String),
                   icon: const Icon(Icons.attachment),
-                  label: Text(
-                    link.toString(),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  label: Text('Bằng chứng ${index + 1}'),
                 ),
-              ),
             ],
           ),
           RunnerPanel(
@@ -229,6 +239,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppColors.surfaceMuted,
     appBar: AppBar(title: const Text('Gửi khiếu nại')),
     body: ActivityResource<List<Registration>>(
       load: load,
@@ -236,97 +247,130 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
         if (rows.isEmpty) {
           return const Center(child: RunnerNotice('Bạn chưa có đăng ký giải.'));
         }
-        return ListView(
-          padding: const EdgeInsets.all(16),
+        return Column(
           children: [
-            Form(
-              key: form,
-              child: Column(
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(16),
                 children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: selected?.id,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Giải / cự ly',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: rows
-                        .map(
-                          (r) => DropdownMenuItem(
-                            value: r.id,
-                            child: Text(
-                              '${r.eventName} · ${r.distanceLabel}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                  Form(
+                    key: form,
+                    child: Column(
+                      children: [
+                        RunnerPanel(
+                          title: 'Nội dung khiếu nại',
+                          children: [
+                            DropdownButtonFormField<String>(
+                              initialValue: selected?.id,
+                              isExpanded: true,
+                              decoration: AppTheme.formField('Giải / cự ly'),
+                              items: rows
+                                  .map(
+                                    (r) => DropdownMenuItem(
+                                      value: r.id,
+                                      child: Text(
+                                        '${r.eventName} · ${r.distanceLabel}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: busy
+                                  ? null
+                                  : (v) => setState(
+                                      () => selected = rows.firstWhere(
+                                        (r) => r.id == v,
+                                      ),
+                                    ),
                             ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: busy
-                        ? null
-                        : (v) => setState(
-                            () => selected = rows.firstWhere((r) => r.id == v),
-                          ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: title,
-                    enabled: !busy,
-                    maxLength: 200,
-                    decoration: const InputDecoration(labelText: 'Tiêu đề'),
-                    validator: (v) =>
-                        v!.trim().isEmpty ? 'Vui lòng nhập tiêu đề.' : null,
-                  ),
-                  TextFormField(
-                    controller: content,
-                    enabled: !busy,
-                    maxLength: 2000,
-                    minLines: 4,
-                    maxLines: 8,
-                    decoration: const InputDecoration(labelText: 'Nội dung'),
-                    validator: (v) =>
-                        v!.trim().isEmpty ? 'Vui lòng nhập nội dung.' : null,
-                  ),
-                  TextFormField(
-                    controller: evidence,
-                    enabled: !busy,
-                    minLines: 2,
-                    maxLines: 6,
-                    decoration: const InputDecoration(
-                      labelText: 'Bằng chứng (1–5 liên kết)',
-                      helperText: 'Mỗi liên kết HTTP/HTTPS trên một dòng.',
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              controller: title,
+                              enabled: !busy,
+                              maxLength: 200,
+                              decoration: AppTheme.formField('Tiêu đề'),
+                              validator: (v) => v!.trim().isEmpty
+                                  ? 'Vui lòng nhập tiêu đề.'
+                                  : null,
+                            ),
+                            TextFormField(
+                              controller: content,
+                              enabled: !busy,
+                              maxLength: 2000,
+                              minLines: 4,
+                              maxLines: 8,
+                              decoration: AppTheme.formField('Nội dung'),
+                              validator: (v) => v!.trim().isEmpty
+                                  ? 'Vui lòng nhập nội dung.'
+                                  : null,
+                            ),
+                          ],
+                        ),
+                        RunnerPanel(
+                          title: 'Bằng chứng',
+                          children: [
+                            TextFormField(
+                              controller: evidence,
+                              enabled: !busy,
+                              minLines: 2,
+                              maxLines: 6,
+                              decoration: AppTheme.formField(
+                                'Bằng chứng (1–5 liên kết)',
+                                helperText:
+                                    'Mỗi liên kết HTTP/HTTPS trên một dòng.',
+                              ),
+                              validator: (_) {
+                                if (links.isEmpty || links.length > 5) {
+                                  return 'Cần từ 1 đến 5 bằng chứng.';
+                                }
+                                return links.any((l) {
+                                      final u = Uri.tryParse(l);
+                                      return u == null ||
+                                          ![
+                                            'http',
+                                            'https',
+                                          ].contains(u.scheme) ||
+                                          u.host.isEmpty;
+                                    })
+                                    ? 'Liên kết phải là HTTP/HTTPS hợp lệ.'
+                                    : null;
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              onPressed: busy ? null : attach,
+                              icon: const Icon(Icons.attach_file),
+                              label: const Text('Tải file bằng chứng'),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                    validator: (_) {
-                      if (links.isEmpty || links.length > 5) {
-                        return 'Cần từ 1 đến 5 bằng chứng.';
-                      }
-                      return links.any((l) {
-                            final u = Uri.tryParse(l);
-                            return u == null ||
-                                !['http', 'https'].contains(u.scheme) ||
-                                u.host.isEmpty;
-                          })
-                          ? 'Liên kết phải là HTTP/HTTPS hợp lệ.'
-                          : null;
-                    },
                   ),
                 ],
               ),
             ),
-            OutlinedButton.icon(
-              onPressed: busy ? null : attach,
-              icon: const Icon(Icons.attach_file),
-              label: const Text('Tải file bằng chứng'),
-            ),
-            if (error != null)
-              Text(
-                error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+            RunnerActionBar(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        error!,
+                        style: const TextStyle(color: AppColors.error),
+                      ),
+                    ),
+                  FilledButton(
+                    style: AppTheme.primaryAction,
+                    onPressed: busy ? null : send,
+                    child: Text(busy ? 'Đang xử lý…' : 'Gửi khiếu nại'),
+                  ),
+                ],
               ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: busy ? null : send,
-              child: Text(busy ? 'Đang xử lý…' : 'Gửi khiếu nại'),
             ),
           ],
         );

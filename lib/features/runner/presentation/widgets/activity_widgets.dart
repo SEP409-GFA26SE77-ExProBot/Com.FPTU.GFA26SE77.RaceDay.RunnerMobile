@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../data/runner_activity_api.dart';
 import '../../domain/runner_repository.dart';
 import 'runner_widgets.dart';
@@ -19,7 +20,13 @@ class ActivityResource<T> extends StatefulWidget {
 
 class _ActivityResourceState<T> extends State<ActivityResource<T>> {
   late Future<T> future = widget.load();
-  void reload() => setState(() => future = widget.load());
+  void reload() {
+    final next = widget.load();
+    setState(() {
+      future = next;
+    });
+  }
+
   @override
   Widget build(BuildContext context) => FutureBuilder<T>(
     future: future,
@@ -181,7 +188,7 @@ class _ActivityReasonDialogState extends State<ActivityReasonDialog> {
                 enabled: !busy,
                 maxLength: widget.maxLength,
                 maxLines: 4,
-                decoration: const InputDecoration(labelText: 'Lý do'),
+                decoration: AppTheme.formField('Lý do'),
                 validator: (v) => (v?.trim().length ?? 0) < widget.minLength
                     ? 'Nhập ít nhất ${widget.minLength} ký tự.'
                     : null,
@@ -201,6 +208,7 @@ class _ActivityReasonDialogState extends State<ActivityReasonDialog> {
           child: const Text('Đóng'),
         ),
         FilledButton(
+          style: AppTheme.primaryAction,
           onPressed: busy ? null : send,
           child: Text(busy ? 'Đang gửi…' : 'Gửi'),
         ),

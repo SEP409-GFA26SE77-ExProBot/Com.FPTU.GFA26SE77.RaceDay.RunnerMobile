@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../data/runner_activity_api.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
@@ -56,6 +58,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppColors.surfaceMuted,
     appBar: AppBar(
       title: const Text('Ảnh sự kiện'),
       actions: [
@@ -82,127 +85,121 @@ class _PhotosScreenState extends State<PhotosScreen> {
           );
         }
         final events = {for (final r in rows) r.eventId: r.eventName};
-        return Column(
+        return ListView(
+          padding: const EdgeInsets.all(16),
           children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedEvent,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Giải chạy',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: events.entries
-                        .map(
-                          (e) => DropdownMenuItem(
-                            value: e.key,
-                            child: Text(
-                              e.value,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+            RunnerPanel(
+              title: 'Tìm ảnh theo BIB',
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: selectedEvent,
+                  isExpanded: true,
+                  decoration: AppTheme.formField('Giải chạy'),
+                  items: events.entries
+                      .map(
+                        (e) => DropdownMenuItem(
+                          value: e.key,
+                          child: Text(
+                            e.value,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        )
-                        .toList(),
-                    onChanged: (v) => setState(() {
-                      selectedEvent = v;
-                      bib.text =
-                          rows.firstWhere((r) => r.eventId == v).bib ?? '';
-                    }),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) => setState(() {
+                    selectedEvent = v;
+                    bib.text = rows.firstWhere((r) => r.eventId == v).bib ?? '';
+                  }),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: bib,
+                  decoration: AppTheme.formField('Số BIB'),
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => search(),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: AppTheme.primaryAction,
+                    onPressed: search,
+                    icon: const Icon(Icons.search),
+                    label: const Text('Tìm ảnh'),
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: bib,
-                          decoration: const InputDecoration(
-                            labelText: 'Số BIB',
-                            border: OutlineInputBorder(),
-                          ),
-                          onSubmitted: (_) => search(),
+                ),
+              ],
+            ),
+            ActivityResource<ActivityPage>(
+              key: ValueKey('$searchedEvent:$searchedBib:$page:$revision'),
+              load: () =>
+                  widget.api.photos(searchedEvent!, searchedBib!, page: page),
+              builder: (data, reloadPhotos) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '${data.total} ảnh · BIB $searchedBib',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  TextButton.icon(
+                    onPressed: reloadPhotos,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Tải lại ảnh'),
+                  ),
+                  if (data.items.isEmpty)
+                    const RunnerNotice(
+                      'Chưa có ảnh cho BIB này. Ảnh đang xử lý hoặc chưa được xuất bản sẽ xuất hiện sau.',
+                    ),
+                  ...data.items.map(
+                    (photo) => Card(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      elevation: 0,
+                      color: AppColors.surface,
+                      shape: AppTheme.surfaceShape,
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () async {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => PhotoDetailScreen(
+                                api: widget.api,
+                                photoId: photo['id'] as String,
+                              ),
+                            ),
+                          );
+                          if (mounted) setState(() => revision++);
+                        },
+                        child: Column(
+                          children: [
+                            SizedBox(
+                              height: 220,
+                              width: double.infinity,
+                              child: ActivityImage(
+                                photo['url'] as String?,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            ListTile(
+                              title: Text(
+                                'BIB ${jsonRows(photo['tags']).map((t) => t['bib']).join(', ')}',
+                              ),
+                              subtitle: Text(
+                                photo['zone']?.toString() ?? 'Ảnh sự kiện',
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      FilledButton(
-                        onPressed: search,
-                        child: const Text('Tìm ảnh'),
-                      ),
-                    ],
+                    ),
+                  ),
+                  ActivityPager(
+                    data: data,
+                    onPage: (v) => setState(() => page = v),
                   ),
                 ],
-              ),
-            ),
-            Expanded(
-              child: ActivityResource<ActivityPage>(
-                key: ValueKey('$searchedEvent:$searchedBib:$page:$revision'),
-                load: () =>
-                    widget.api.photos(searchedEvent!, searchedBib!, page: page),
-                builder: (data, reloadPhotos) => ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  children: [
-                    Text(
-                      '${data.total} ảnh · BIB $searchedBib',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    TextButton.icon(
-                      onPressed: reloadPhotos,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Tải lại ảnh'),
-                    ),
-                    if (data.items.isEmpty)
-                      const RunnerNotice(
-                        'Chưa có ảnh cho BIB này. Ảnh đang xử lý hoặc chưa được xuất bản sẽ xuất hiện sau.',
-                      ),
-                    ...data.items.map(
-                      (photo) => Card(
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () async {
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => PhotoDetailScreen(
-                                  api: widget.api,
-                                  photoId: photo['id'] as String,
-                                ),
-                              ),
-                            );
-                            if (mounted) setState(() => revision++);
-                          },
-                          child: Column(
-                            children: [
-                              SizedBox(
-                                height: 220,
-                                width: double.infinity,
-                                child: ActivityImage(
-                                  photo['url'] as String?,
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                              ListTile(
-                                title: Text(
-                                  'BIB ${jsonRows(photo['tags']).map((t) => t['bib']).join(', ')}',
-                                ),
-                                subtitle: Text(
-                                  photo['zone']?.toString() ?? 'Ảnh sự kiện',
-                                ),
-                                trailing: const Icon(Icons.chevron_right),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    ActivityPager(
-                      data: data,
-                      onPage: (v) => setState(() => page = v),
-                    ),
-                  ],
-                ),
               ),
             ),
           ],
@@ -255,6 +252,7 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppColors.surfaceMuted,
     appBar: AppBar(title: const Text('Chi tiết ảnh')),
     body: ActivityResource<Json>(
       load: () => widget.api.photo(widget.photoId),
@@ -267,18 +265,22 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
               child: Center(child: ActivityImage(photo['url'] as String?)),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(16),
+          RunnerActionBar(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   'BIB ${jsonRows(photo['tags']).map((t) => t['bib']).join(', ')}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 12,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
                   children: [
                     FilledButton.icon(
+                      style: AppTheme.primaryAction,
                       onPressed: busy ? null : download,
                       icon: const Icon(Icons.download),
                       label: Text(busy ? 'Đang xử lý…' : 'Lưu ảnh'),
@@ -304,6 +306,7 @@ class PhotoDisputesScreen extends StatelessWidget {
   const PhotoDisputesScreen({super.key, required this.api});
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppColors.surfaceMuted,
     appBar: AppBar(title: const Text('Khiếu nại ảnh của tôi')),
     body: ActivityResource<List<Json>>(
       load: api.photoDisputes,

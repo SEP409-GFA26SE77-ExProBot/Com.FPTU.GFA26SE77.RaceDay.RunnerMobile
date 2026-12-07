@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../../authentication/domain/entities/user_entity.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
@@ -88,101 +89,223 @@ class _RegistrationListScreenState extends State<RegistrationListScreen>
     final filtered = registrations
         .where((r) => status == 'all' || r.displayStatus == status)
         .toList();
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (error != null) RunnerNotice(error!, onRetry: _load),
-          Text(
-            'Đăng ký của tôi',
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 16),
-          DropdownButtonFormField<String>(
-            initialValue: status,
-            decoration: const InputDecoration(
-              labelText: 'Trạng thái',
-              border: OutlineInputBorder(),
-            ),
-            items:
-                [
-                      'all',
-                      'pending_payment',
-                      'pending_approval',
-                      'confirmed',
-                      'rejected',
-                      'cancelled',
-                      'running',
-                      'finished',
-                      'dnf',
-                      'dns',
-                      'dq',
-                    ]
-                    .map(
-                      (s) => DropdownMenuItem(
-                        value: s,
-                        child: Text(
-                          s == 'all'
-                              ? 'Tất cả đăng ký'
-                              : registrationStatusLabel(s),
-                        ),
-                      ),
-                    )
-                    .toList(),
-            onChanged: (v) => setState(() => status = v!),
-          ),
-          const SizedBox(height: 16),
-          if (filtered.isEmpty)
-            const RunnerNotice(
-              'Chưa có đăng ký phù hợp. Khám phá giải để bắt đầu hành trình của bạn.',
-            ),
-          ...filtered.map(
-            (r) => Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => _open(r),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      StatusPill(r.statusLabel),
-                      if (r.status == 'confirmed') ...[
-                        const SizedBox(height: 8),
-                        CheckInStatus(checkedInAt: r.checkedInAt),
-                      ],
-                      const SizedBox(height: 10),
-                      Text(
-                        r.eventName,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(r.distanceLabel),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Expanded(child: Text(money(r.price, r.currency))),
-                          Text(
-                            r.status == 'confirmed' ? 'Xem vé' : 'Xem chi tiết',
-                          ),
-                          const Icon(Icons.chevron_right),
-                        ],
-                      ),
-                    ],
-                  ),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 660),
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (error != null) RunnerNotice(error!, onRetry: _load),
+              Text(
+                'Đăng ký của tôi',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<String>(
+                initialValue: status,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: 'Trạng thái',
+                  prefixIcon: const Icon(Icons.filter_list_rounded),
+                  filled: true,
+                  fillColor: AppColors.surface,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
+                ),
+                items: [
+                  for (final value in const [
+                    'all',
+                    'pending_payment',
+                    'pending_approval',
+                    'confirmed',
+                    'rejected',
+                    'cancelled',
+                    'running',
+                    'finished',
+                    'dnf',
+                    'dns',
+                    'dq',
+                  ])
+                    DropdownMenuItem(
+                      value: value,
+                      child: Text(
+                        value == 'all'
+                            ? 'Tất cả đăng ký'
+                            : registrationStatusLabel(value),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (value) => setState(() => status = value!),
+              ),
+              const SizedBox(height: 12),
+              if (filtered.isEmpty)
+                const RunnerNotice(
+                  'Chưa có đăng ký phù hợp. Khám phá giải để bắt đầu hành trình của bạn.',
+                )
+              else ...[
+                Text(
+                  '${filtered.length} đăng ký',
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                for (final registration in filtered)
+                  _RegistrationCard(
+                    registration: registration,
+                    onTap: () => _open(registration),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RegistrationCard extends StatelessWidget {
+  final Registration registration;
+  final VoidCallback onTap;
+
+  const _RegistrationCard({required this.registration, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final r = registration;
+    final theme = Theme.of(context);
+    final confirmed = r.status == 'confirmed';
+    final checkedAt = r.checkedInAt;
+    final (background, foreground) = switch (r.displayStatus) {
+      'confirmed' ||
+      'finished' => (AppColors.successBg, const Color(0xFF166534)),
+      'pending_payment' ||
+      'pending_approval' => (const Color(0xFFFFF7E3), const Color(0xFF8A4B10)),
+      'running' => (const Color(0xFFEAF1FF), const Color(0xFF31589A)),
+      'rejected' || 'dq' => (AppColors.errorBg, AppColors.error),
+      _ => (AppColors.surfaceMuted, AppColors.textSecondary),
+    };
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      elevation: 0,
+      color: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+        side: BorderSide(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  r.eventName,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (r.distanceLabel.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    r.distanceLabel,
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
+                ],
+                const SizedBox(height: 9),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: background,
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          r.statusLabel,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: foreground,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (confirmed)
+                      Text(
+                        checkedAt == null ? 'Chưa check-in' : 'Đã check-in',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: checkedAt == null
+                              ? AppColors.textSecondary
+                              : const Color(0xFF166534),
+                        ),
+                      ),
+                    if (confirmed && checkedAt != null)
+                      Text(
+                        localTime(checkedAt),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+                const Divider(height: 20, color: AppColors.border),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        money(r.price, r.currency),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        confirmed ? 'Xem vé' : 'Xem chi tiết',
+                        textAlign: TextAlign.end,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: AppColors.primaryDark,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: AppColors.primaryDark,
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

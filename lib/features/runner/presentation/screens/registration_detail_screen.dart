@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../../authentication/domain/entities/user_entity.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
@@ -204,6 +205,7 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
         payment?.status == 'paid' &&
         ['pending_payment', 'cancelled'].contains(r?.status);
     return Scaffold(
+      backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(title: const Text('Chi tiết đăng ký / Vé')),
       body: loading && r == null
           ? const Center(child: CircularProgressIndicator())
@@ -228,10 +230,23 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                         ),
                       if (extraError != null)
                         RunnerNotice(extraError!, onRetry: _load),
+                      if (['confirmed', 'finished'].contains(r.status))
+                        _TicketPanel(registration: r),
+                      if (r.status == 'pending_approval')
+                        const RunnerPanel(
+                          title: 'Chờ BTC duyệt',
+                          children: [
+                            Text(
+                              'Đã thanh toán. Vé BIB/QR sẽ tự cập nhật sau khi ban tổ chức duyệt hồ sơ.',
+                              style: TextStyle(color: AppColors.textSecondary),
+                            ),
+                          ],
+                        ),
                       RunnerPanel(
                         title: r.eventName,
                         children: [
-                          StatusPill(r.statusLabel),
+                          if (r.status != 'pending_approval')
+                            StatusPill(r.statusLabel),
                           infoLine('Cự ly', r.distanceLabel),
                           infoLine('Mã đăng ký', r.id),
                           infoLine('Giá đã chốt', money(r.price, r.currency)),
@@ -252,6 +267,9 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                         ),
                       if (r.status == 'pending_payment')
                         FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primaryDark,
+                          ),
                           onPressed: _payment,
                           icon: const Icon(Icons.payment),
                           label: Text(
@@ -259,10 +277,6 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                                 ? 'Kiểm tra trạng thái thanh toán'
                                 : 'Tiếp tục thanh toán',
                           ),
-                        ),
-                      if (r.status == 'pending_approval')
-                        const RunnerNotice(
-                          'Đã thanh toán — chờ BTC duyệt hồ sơ. Trạng thái tự động cập nhật; BIB và QR xuất hiện khi được duyệt.',
                         ),
                       if (r.status == 'rejected') ...[
                         RunnerPanel(
@@ -284,77 +298,6 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                               : 'Giải hiện không nhận nộp lại hồ sơ. Vui lòng liên hệ BTC.',
                         ),
                       ],
-                      if (['confirmed', 'finished'].contains(r.status))
-                        RunnerPanel(
-                          title: 'Vé tham dự',
-                          children: [
-                            CheckInStatus(checkedInAt: r.checkedInAt),
-                            if (r.checkedInAt == null) ...[
-                              const SizedBox(height: 8),
-                              const Text(
-                                'Trạng thái tự cập nhật khi có kết nối. Nếu staff check-in khi mất mạng, kết quả sẽ xuất hiện sau khi staff đồng bộ thành công.',
-                              ),
-                            ],
-                            const SizedBox(height: 16),
-                            if (r.hasTicket)
-                              Center(
-                                child: Column(
-                                  children: [
-                                    const Text('SỐ BIB'),
-                                    Text(
-                                      r.bib!,
-                                      style: const TextStyle(
-                                        fontSize: 42,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 16),
-                                    ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        maxWidth: 280,
-                                      ),
-                                      child: AspectRatio(
-                                        aspectRatio: 1,
-                                        child: QrImageView(
-                                          data: r.qrJson!,
-                                          backgroundColor: Colors.white,
-                                          padding: const EdgeInsets.all(18),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      r.checkedInAt == null
-                                          ? 'Đưa mã QR này cho staff tại điểm check-in.'
-                                          : 'Check-in đã được ghi nhận. Giữ vé để đối chiếu khi cần.',
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ],
-                                ),
-                              )
-                            else if (r.status == 'finished' &&
-                                (r.bib?.isNotEmpty ?? false))
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'BIB ${r.bib}',
-                                    style: const TextStyle(
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Trạng thái thi đấu: ${r.statusLabel}. Xem kết quả bên dưới.',
-                                  ),
-                                ],
-                              )
-                            else
-                              const Text(
-                                'Vé chưa đủ dữ liệu BIB/QR. Vui lòng tải lại hoặc liên hệ BTC.',
-                              ),
-                          ],
-                        ),
                       const SizedBox(height: 16),
                       RunnerPanel(
                         title: 'Tiện ích giải chạy',
@@ -538,6 +481,119 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                 ),
               ),
             ),
+    );
+  }
+}
+
+class _TicketPanel extends StatelessWidget {
+  final Registration registration;
+
+  const _TicketPanel({required this.registration});
+
+  @override
+  Widget build(BuildContext context) {
+    final r = registration;
+    return RunnerPanel(
+      title: 'Vé tham dự',
+      children: [
+        if (r.hasTicket) ...[
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.textPrimary,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          r.eventName,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        if (r.distanceLabel.isNotEmpty)
+                          Text(
+                            r.distanceLabel,
+                            style: const TextStyle(color: Color(0xFFDCE5F2)),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        const Text(
+                          'SỐ BIB',
+                          style: TextStyle(
+                            color: Color(0xFFDCE5F2),
+                            fontSize: 12,
+                          ),
+                        ),
+                        Text(
+                          r.bib!,
+                          textAlign: TextAlign.end,
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 260),
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: QrImageView(
+                  data: r.qrJson!,
+                  backgroundColor: Colors.white,
+                  padding: const EdgeInsets.all(14),
+                ),
+              ),
+            ),
+          ),
+          Text(
+            r.checkedInAt == null
+                ? 'Đưa mã QR này cho staff tại điểm check-in.'
+                : 'Check-in đã được ghi nhận. Giữ vé để đối chiếu khi cần.',
+            style: const TextStyle(color: AppColors.textSecondary),
+          ),
+        ] else if (r.status == 'finished' && (r.bib?.isNotEmpty ?? false)) ...[
+          Text(
+            'BIB ${r.bib}',
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          Text('Trạng thái thi đấu: ${r.statusLabel}. Xem kết quả bên dưới.'),
+        ] else
+          const Text(
+            'Vé chưa đủ dữ liệu BIB/QR. Vui lòng tải lại hoặc liên hệ BTC.',
+          ),
+        const SizedBox(height: 12),
+        CheckInStatus(checkedInAt: r.checkedInAt),
+        if (r.checkedInAt == null) ...[
+          const SizedBox(height: 8),
+          const Text(
+            'Trạng thái check-in sẽ tự cập nhật sau khi staff đồng bộ dữ liệu.',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
+        ],
+      ],
     );
   }
 }

@@ -219,7 +219,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         : '${(controller.currentPage - 1) * HomeController.pageSize + 1}–${min(controller.currentPage * HomeController.pageSize, total)} / $total giải phù hợp';
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Row(
         children: [
           Text(
@@ -262,6 +262,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Scaffold(
       backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
         title: const BrandLogo(iconSize: 18, fontSize: 20),
         actions: [
           ConstrainedBox(
@@ -279,35 +281,50 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (i) {
-          setState(() => tab = i);
-          controller.setActive(i == 0);
-          if (i == 0) controller.fetchEvents();
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.explore_outlined),
-            selectedIcon: Icon(Icons.explore),
-            label: 'Khám phá',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.confirmation_number_outlined),
-            selectedIcon: Icon(Icons.confirmation_number),
-            label: 'Đăng ký của tôi',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.grid_view_outlined),
-            selectedIcon: Icon(Icons.grid_view_rounded),
-            label: 'Hoạt động',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Hồ sơ',
-          ),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: AppColors.border)),
+        ),
+        child: NavigationBar(
+          height: 68,
+          backgroundColor: AppColors.surface,
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: AppColors.primaryLight,
+          selectedIndex: tab,
+          onDestinationSelected: (i) {
+            setState(() => tab = i);
+            controller.setActive(i == 0);
+            if (i == 0) controller.fetchEvents();
+          },
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.explore_outlined),
+              selectedIcon: Icon(Icons.explore, color: AppColors.primaryDark),
+              label: 'Khám phá',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.confirmation_number_outlined),
+              selectedIcon: Icon(
+                Icons.confirmation_number,
+                color: AppColors.primaryDark,
+              ),
+              label: 'Đăng ký của tôi',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.grid_view_outlined),
+              selectedIcon: Icon(
+                Icons.grid_view_rounded,
+                color: AppColors.primaryDark,
+              ),
+              label: 'Hoạt động',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline),
+              selectedIcon: Icon(Icons.person, color: AppColors.primaryDark),
+              label: 'Hồ sơ',
+            ),
+          ],
+        ),
       ),
       body: Center(
         child: ConstrainedBox(
@@ -368,16 +385,36 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         ),
                       ),
 
-                    // 1. Search Toolbar
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-                      child: HomeSearchToolbar(
-                        initialQuery: controller.searchQuery,
-                        onSearchChanged: controller.setSearchQuery,
-                        onSearchCleared: () => controller.setSearchQuery(''),
-                        activeFilterCount: controller.activeFilterCount,
-                        onOpenFilter: () =>
-                            EventFilterSheet.show(context, controller),
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      padding: const EdgeInsets.fromLTRB(14, 15, 14, 14),
+                      decoration: BoxDecoration(
+                        color: AppColors.textPrimary,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Khám phá giải chạy',
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                          ),
+                          const SizedBox(height: 12),
+                          HomeSearchToolbar(
+                            initialQuery: controller.searchQuery,
+                            onSearchChanged: controller.setSearchQuery,
+                            onSearchCleared: () =>
+                                controller.setSearchQuery(''),
+                            activeFilterCount: controller.activeFilterCount,
+                            onOpenFilter: () =>
+                                EventFilterSheet.show(context, controller),
+                          ),
+                        ],
                       ),
                     ),
 
@@ -412,14 +449,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 controller: _scrollController,
                                 physics: const AlwaysScrollableScrollPhysics(),
                                 padding: const EdgeInsets.fromLTRB(
-                                  14,
+                                  16,
                                   4,
-                                  14,
-                                  8,
+                                  16,
+                                  12,
                                 ),
                                 itemCount: controller.pagedEvents.length,
                                 separatorBuilder: (_, _) =>
-                                    const SizedBox(height: 8),
+                                    const SizedBox(height: 10),
                                 itemBuilder: (ctx, i) {
                                   final ev = controller.pagedEvents[i];
                                   return EventCard(
