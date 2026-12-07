@@ -77,6 +77,18 @@ class ControlledEvents implements EventRepository {
 class DetailEvents extends FakeRunnerRepository {
   DateTime? closes;
   int reads = 0;
+  final extraDistances = <RaceDistance>[];
+  String? registeredDistanceId;
+
+  @override
+  Registration get reg {
+    final registration = super.reg;
+    final distanceId = registeredDistanceId;
+    return distanceId == null
+        ? registration
+        : Registration({...registration.data, 'distanceId': distanceId});
+  }
+
   @override
   Future<RaceDetail> event(String id) async {
     reads++;
@@ -90,7 +102,7 @@ class DetailEvents extends FakeRunnerRepository {
       organizerName: base.organizerName,
       organizerEmail: base.organizerEmail,
       organizerPhone: base.organizerPhone,
-      distances: base.distances,
+      distances: [...base.distances, ...extraDistances],
       closesAt: closes,
     );
   }
@@ -443,6 +455,63 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('event detail highlights the cự ly from the existing ticket', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = DetailEvents()
+      ..status = 'confirmed'
+      ..registeredDistanceId = 'd2'
+      ..extraDistances.add(
+        const RaceDistance(
+          id: 'd2',
+          name: 'Fun Run',
+          km: 5,
+          price: 150000,
+          estimatedPrice: 150000,
+          currency: 'VND',
+          startLocation: '',
+          finishLocation: '',
+          elevation: 0,
+          capacity: 10,
+          registered: 10,
+        ),
+      );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EventDetailScreen(
+          eventId: 'e1',
+          user: user,
+          repository: repo,
+          clock: () => instant,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final saved = find.widgetWithText(InkWell, 'Cự ly đã đăng ký');
+    expect(saved, findsOneWidget);
+    expect(
+      find.descendant(of: saved, matching: find.textContaining('Fun Run')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: saved,
+        matching: find.textContaining('Half Marathon'),
+      ),
+      findsNothing,
+    );
+    expect(tester.widget<InkWell>(saved).onTap, isNull);
+    expect(find.text('Giá đã chốt'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Xem vé của tôi'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('registration click rechecks time before scheduled rebuild', (
     tester,
