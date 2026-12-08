@@ -38,6 +38,37 @@ RunnerActivityApi service(
   token: 'runner-token',
   client: ApiClient(client: MockClient((request) async => handler(request))),
 );
+RunnerActivityApi refundService(
+  FutureOr<http.Response> Function(http.Request) handler,
+) => service((r) {
+  if (r.url.path.endsWith('/runner/banks')) {
+    return response([
+      {'bin': '970436', 'name': 'VCB'},
+      {'bin': '970416', 'name': 'ACB'},
+    ]);
+  }
+  if (r.url.path.endsWith('/bank-account/verify')) {
+    final body = jsonDecode(r.body) as Map;
+    return response({
+      'bin': body['bin'],
+      'bankName': body['bin'] == '970436' ? 'VCB' : 'ACB',
+      'accountNumber': body['accountNumber'],
+      'accountHolderName': 'NGUYEN VAN A',
+      'verificationToken': 'proof',
+    });
+  }
+  return handler(r);
+});
+
+Future<void> selectRefundBank(WidgetTester tester, String name) async {
+  final dropdown = find.byType(DropdownButtonFormField<String>);
+  await tester.ensureVisible(dropdown);
+  await tester.tap(dropdown);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(name).last);
+  await tester.pumpAndSettle();
+}
+
 Finder input(String label) => find.byWidgetPredicate(
   (w) => w is TextField && w.decoration?.labelText == label,
 );
@@ -335,6 +366,8 @@ void main() {
             'reason': 'Thanh toán bị ghi nhận hai lần',
             'systemErrorClaim': true,
             'bankAccount': {
+              'bin': '970436',
+              'verificationToken': 'proof',
               'bankName': 'VCB',
               'accountNumber': '0012345678',
               'accountHolderName': 'NGUYEN VAN A',
@@ -347,6 +380,8 @@ void main() {
       await api.requestRefund(
         'p1',
         ' Thanh toán bị ghi nhận hai lần ',
+        bin: '970436',
+        verificationToken: 'proof',
         bankName: ' VCB ',
         accountNumber: ' 0012345678 ',
         accountHolderName: ' NGUYEN VAN A ',
@@ -820,7 +855,7 @@ void main() {
     tester,
   ) async {
     var posts = 0;
-    final api = service((r) {
+    final api = refundService((r) {
       if (r.method == 'POST') posts++;
       return response({
         'paidAmount': 100000,
@@ -829,6 +864,9 @@ void main() {
       });
     });
     await show(tester, RefundScreen(api: api, paymentId: 'p1'));
+    await selectRefundBank(tester, 'VCB');
+    await fill(tester, 'Số tài khoản', '0012345678');
+    await tapText(tester, 'Kiểm tra tài khoản');
     await fill(tester, 'Mô tả lỗi hệ thống', 'Đổi ý');
     await tapText(tester, 'Gửi yêu cầu xác minh');
     expect(posts, 0);
@@ -843,7 +881,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       var posts = 0;
-      final api = service((r) {
+      final api = refundService((r) {
         if (r.method == 'POST') {
           posts++;
           return response({'message': 'Không gửi được yêu cầu, thử lại.'}, 503);
@@ -858,18 +896,28 @@ void main() {
       );
       await tapText(tester, 'Gửi yêu cầu xác minh');
       expect(posts, 0);
-      expect(find.text('Nhập ngân hàng nhận tiền.'), findsOneWidget);
-      expect(find.text('Nhập tên chủ tài khoản.'), findsOneWidget);
-      await fill(tester, 'Ngân hàng', 'VCB');
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Gửi yêu cầu xác minh'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await selectRefundBank(tester, 'VCB');
       await fill(tester, 'Số tài khoản', '001abc');
-      await fill(tester, 'Tên chủ tài khoản', 'NGUYEN VAN A');
       await tapText(tester, 'Gửi yêu cầu xác minh');
       expect(posts, 0);
       expect(
-        find.text('Số tài khoản chỉ gồm chữ số (tối đa 50).'),
-        findsOneWidget,
+        tester
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Kiểm tra tài khoản'),
+            )
+            .onPressed,
+        isNull,
       );
       await fill(tester, 'Số tài khoản', '0012345678');
+      await tapText(tester, 'Kiểm tra tài khoản');
       await tapText(tester, 'Gửi yêu cầu xác minh');
       expect(posts, 1);
       expect(find.text('Không gửi được yêu cầu, thử lại.'), findsOneWidget);
@@ -885,7 +933,7 @@ void main() {
     tester,
   ) async {
     Map? posted;
-    final api = service((r) {
+    final api = refundService((r) {
       if (r.method == 'POST') posted = jsonDecode(r.body) as Map;
       return response({'paidAmount': 500000, 'refundAmount': 500000});
     });
@@ -906,9 +954,25 @@ void main() {
       ),
     );
     await tapText(tester, 'Mở hoàn tiền');
-    await fill(tester, 'Ngân hàng', ' VCB ');
+    await selectRefundBank(tester, 'VCB');
     await fill(tester, 'Số tài khoản', '0012345678');
-    await fill(tester, 'Tên chủ tài khoản', ' NGUYEN VAN A ');
+    await tapText(tester, 'Kiểm tra tài khoản');
+    expect(
+      tester.widget<TextField>(input('Tên chủ tài khoản')).readOnly,
+      isTrue,
+    );
+    await fill(tester, 'Số tài khoản', '0012345679');
+    await tester.pump();
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Gửi yêu cầu xác minh'),
+          )
+          .onPressed,
+      isNull,
+    );
+    await fill(tester, 'Số tài khoản', '0012345678');
+    await tapText(tester, 'Kiểm tra tài khoản');
     await fill(
       tester,
       'Mô tả lỗi hệ thống',
@@ -916,6 +980,8 @@ void main() {
     );
     await tapText(tester, 'Gửi yêu cầu xác minh');
     expect(posted?['bankAccount'], {
+      'bin': '970436',
+      'verificationToken': 'proof',
       'bankName': 'VCB',
       'accountNumber': '0012345678',
       'accountHolderName': 'NGUYEN VAN A',
@@ -935,7 +1001,7 @@ void main() {
         'amount': 500000,
       };
       var writes = 0;
-      final api = service((r) {
+      final api = refundService((r) {
         if (r.method == 'PUT') {
           writes++;
           expect(
@@ -945,9 +1011,11 @@ void main() {
           expect(r.headers['authorization'], 'Bearer runner-token');
           final body = jsonDecode(r.body) as Map;
           expect(body, {
+            'bin': '970416',
+            'verificationToken': 'proof',
             'bankName': 'ACB',
             'accountNumber': '001234',
-            'accountHolderName': 'A',
+            'accountHolderName': 'NGUYEN VAN A',
           });
           refund = {...refund, 'bankAccount': body};
           return response(refund);
@@ -969,9 +1037,9 @@ void main() {
       );
       await tapText(tester, 'Bổ sung tài khoản nhận hoàn');
       expect(find.text('Mô tả lỗi hệ thống'), findsNothing);
-      await fill(tester, 'Ngân hàng', 'ACB');
+      await selectRefundBank(tester, 'ACB');
       await fill(tester, 'Số tài khoản', '001234');
-      await fill(tester, 'Tên chủ tài khoản', 'A');
+      await tapText(tester, 'Kiểm tra tài khoản');
       await tapText(tester, 'Lưu tài khoản nhận hoàn');
       expect(writes, 1);
       expect(find.text('Sửa tài khoản nhận hoàn'), findsOneWidget);

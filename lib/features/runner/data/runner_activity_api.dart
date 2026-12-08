@@ -170,18 +170,33 @@ class RunnerActivityApi {
       'systemErrorClaim': 'true',
     }),
   );
+  Future<List<Json>> refundBanks() async =>
+      jsonRows(await get('finance/runner/banks'));
+
+  Future<Json> verifyRefundBank(String bin, String accountNumber) async =>
+      Json.from(
+        await post('finance/runner/bank-account/verify', {
+          'bin': bin,
+          'accountNumber': accountNumber.trim(),
+        }),
+      );
+
   Future<void> requestRefund(
     String paymentId,
     String reason, {
     required String bankName,
     required String accountNumber,
     required String accountHolderName,
+    required String bin,
+    required String verificationToken,
   }) async {
     await post('finance/runner/refunds', {
       'paymentId': paymentId,
       'reason': reason.trim(),
       'systemErrorClaim': true,
       'bankAccount': {
+        'bin': bin,
+        'verificationToken': verificationToken,
         'bankName': bankName.trim(),
         'accountNumber': accountNumber.trim(),
         'accountHolderName': accountHolderName.trim(),
@@ -194,11 +209,15 @@ class RunnerActivityApi {
     required String bankName,
     required String accountNumber,
     required String accountHolderName,
+    required String bin,
+    required String verificationToken,
   }) async {
     await client.put(
       url('finance/runner/refunds/$refundId/bank-account'),
       token: token,
       body: {
+        'bin': bin,
+        'verificationToken': verificationToken,
         'bankName': bankName.trim(),
         'accountNumber': accountNumber.trim(),
         'accountHolderName': accountHolderName.trim(),
