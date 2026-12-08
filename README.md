@@ -100,7 +100,9 @@ flutter run -d chrome
 - Event details and tickets link to the published leaderboard and the course map
   for each distance. Registration workflow and race status are displayed separately.
 - Certificates are exported as PNG images after the API confirms eligibility.
-- Refund requests are system-error claims awaiting verification; a quote is not an approved refund.
+- Refund requests require the receiving bank, account number and account holder name, alongside the system-error claim. Account numbers remain strings to preserve leading zeroes.
+- Payment history lets the runner add or edit bank details while a refund is `requested`, including automatic/older claims without a bank account. After approval, details are read-only and the status is “Đã duyệt — chờ chuyển khoản”.
+- A refund becomes completed only after the manager confirms the external transfer with a receipt. The runner can view the receipt and approval/transfer times in payment history. A quote or approval alone does not mean money has been transferred.
 
 These features use the existing WebAPI contracts. BIB searches only return matched,
 published photos. OCR processing and photo publication remain server/photographer tasks.

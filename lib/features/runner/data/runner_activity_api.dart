@@ -170,11 +170,39 @@ class RunnerActivityApi {
       'systemErrorClaim': 'true',
     }),
   );
-  Future<void> requestRefund(String paymentId, String reason) async {
+  Future<void> requestRefund(
+    String paymentId,
+    String reason, {
+    required String bankName,
+    required String accountNumber,
+    required String accountHolderName,
+  }) async {
     await post('finance/runner/refunds', {
       'paymentId': paymentId,
       'reason': reason.trim(),
       'systemErrorClaim': true,
+      'bankAccount': {
+        'bankName': bankName.trim(),
+        'accountNumber': accountNumber.trim(),
+        'accountHolderName': accountHolderName.trim(),
+      },
     });
+  }
+
+  Future<void> saveRefundBankAccount(
+    String refundId, {
+    required String bankName,
+    required String accountNumber,
+    required String accountHolderName,
+  }) async {
+    await client.put(
+      url('finance/runner/refunds/$refundId/bank-account'),
+      token: token,
+      body: {
+        'bankName': bankName.trim(),
+        'accountNumber': accountNumber.trim(),
+        'accountHolderName': accountHolderName.trim(),
+      },
+    );
   }
 }

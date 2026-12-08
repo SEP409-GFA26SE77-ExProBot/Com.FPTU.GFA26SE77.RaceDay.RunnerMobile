@@ -20,6 +20,7 @@ String paymentStatus(dynamic value) => switch (value) {
 };
 String refundStatus(dynamic value) => switch (value) {
   'requested' => 'Chờ duyệt',
+  'approved' => 'Đã duyệt — chờ chuyển khoản',
   'processing' => 'Đang xử lý',
   'refunded' => 'Đã hoàn tiền',
   'rejected' => 'Đã từ chối',
@@ -76,6 +77,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
             final refund = data.$2
                 .where((r) => r['paymentId'] == p['id'])
                 .firstOrNull;
+            final bank = refund?['bankAccount'] as Map?;
             final registrationId = p['registrationId'] as String?;
             return RunnerPanel(
               title: money(
@@ -101,6 +103,65 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                   infoLine('Lý do', refund['reason'] as String?),
                   infoLine('Số tiền đề nghị', money(refund['amount'] as num?)),
                   infoLine('Phản hồi', refund['rejectReason'] as String?),
+                  if (bank != null) ...[
+                    infoLine(
+                      'Ngân hàng nhận hoàn',
+                      bank['bankName'] as String?,
+                    ),
+                    infoLine('Số tài khoản', bank['accountNumber'] as String?),
+                    infoLine(
+                      'Tên chủ tài khoản',
+                      bank['accountHolderName'] as String?,
+                    ),
+                  ],
+                  if (refund['approvedAt'] != null)
+                    infoLine(
+                      'Duyệt lúc',
+                      localTime(
+                        DateTime.tryParse(refund['approvedAt'].toString()),
+                      ),
+                    ),
+                  if (refund['transferredAt'] != null)
+                    infoLine(
+                      'Chuyển khoản lúc',
+                      localTime(
+                        DateTime.tryParse(refund['transferredAt'].toString()),
+                      ),
+                    ),
+                  if (refund['status'] == 'requested')
+                    OutlinedButton(
+                      onPressed: () async {
+                        final saved = await Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => RefundScreen(
+                              api: widget.api,
+                              paymentId: p['id'] as String,
+                              existingRefund: refund,
+                            ),
+                          ),
+                        );
+                        if (mounted && saved == true) {
+                          setState(() => revision++);
+                        }
+                      },
+                      child: Text(
+                        bank == null
+                            ? 'Bổ sung tài khoản nhận hoàn'
+                            : 'Sửa tài khoản nhận hoàn',
+                      ),
+                    ),
+                  if (refund['status'] == 'approved')
+                    const Text(
+                      'Thông tin nhận tiền đã được chốt. Manager sẽ chuyển khoản và cập nhật biên nhận.',
+                    ),
+                  if ((refund['receiptUrl'] as String?)?.isNotEmpty == true)
+                    TextButton.icon(
+                      onPressed: () =>
+                          openExternal(context, refund['receiptUrl'] as String),
+                      icon: const Icon(Icons.receipt_long),
+                      label: const Text('Xem biên nhận hoàn tiền'),
+                    ),
                 ],
                 if (registrationId != null)
                   TextButton(
@@ -155,11 +216,13 @@ class RefundScreen extends StatefulWidget {
   final RunnerActivityApi api;
   final String paymentId;
   final RunnerRepository? repository;
+  final Json? existingRefund;
   const RefundScreen({
     super.key,
     required this.api,
     required this.paymentId,
     this.repository,
+    this.existingRefund,
   });
   @override
   State<RefundScreen> createState() => _RefundScreenState();
@@ -167,13 +230,29 @@ class RefundScreen extends StatefulWidget {
 
 class _RefundScreenState extends State<RefundScreen> {
   final reason = TextEditingController(), evidence = TextEditingController();
+  final bankName = TextEditingController();
+  final accountNumber = TextEditingController();
+  final accountHolderName = TextEditingController();
+  bool get editingBank => widget.existingRefund != null;
   final form = GlobalKey<FormState>();
   bool busy = false;
   String? error;
   @override
+  void initState() {
+    super.initState();
+    final bank = widget.existingRefund?['bankAccount'] as Map?;
+    bankName.text = bank?['bankName'] as String? ?? '';
+    accountNumber.text = bank?['accountNumber'] as String? ?? '';
+    accountHolderName.text = bank?['accountHolderName'] as String? ?? '';
+  }
+
+  @override
   void dispose() {
     reason.dispose();
     evidence.dispose();
+    bankName.dispose();
+    accountNumber.dispose();
+    accountHolderName.dispose();
     super.dispose();
   }
 
@@ -184,15 +263,35 @@ class _RefundScreenState extends State<RefundScreen> {
       error = null;
     });
     try {
-      final links = evidence.text.trim();
-      final text =
-          reason.text.trim() + (links.isEmpty ? '' : '\n\nĐính kèm:\n$links');
-      if (text.length > 1000) {
-        throw Exception('Tổng nội dung và liên kết tối đa 1000 ký tự.');
+      if (editingBank) {
+        await widget.api.saveRefundBankAccount(
+          widget.existingRefund!['id'] as String,
+          bankName: bankName.text,
+          accountNumber: accountNumber.text,
+          accountHolderName: accountHolderName.text,
+        );
+      } else {
+        final links = evidence.text.trim();
+        final text =
+            reason.text.trim() + (links.isEmpty ? '' : '\n\nĐính kèm:\n$links');
+        if (text.length > 1000) {
+          throw Exception('Tổng nội dung và liên kết tối đa 1000 ký tự.');
+        }
+        await widget.api.requestRefund(
+          widget.paymentId,
+          text,
+          bankName: bankName.text,
+          accountNumber: accountNumber.text,
+          accountHolderName: accountHolderName.text,
+        );
       }
-      await widget.api.requestRefund(widget.paymentId, text);
       if (mounted) {
-        activityMessage(context, 'Đã gửi yêu cầu. Chờ xác minh và duyệt.');
+        activityMessage(
+          context,
+          editingBank
+              ? 'Đã lưu tài khoản nhận hoàn.'
+              : 'Đã gửi yêu cầu. Chờ xác minh và duyệt.',
+        );
         Navigator.pop(context, true);
       }
     } catch (e) {
@@ -225,88 +324,132 @@ class _RefundScreenState extends State<RefundScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppColors.surfaceMuted,
-    appBar: AppBar(title: const Text('Yêu cầu hoàn tiền')),
+    appBar: AppBar(
+      title: Text(editingBank ? 'Tài khoản nhận hoàn' : 'Yêu cầu hoàn tiền'),
+    ),
     body: ActivityResource<Json>(
-      load: () => widget.api.refundQuote(widget.paymentId),
+      load: () => editingBank
+          ? Future.value(widget.existingRefund!)
+          : widget.api.refundQuote(widget.paymentId),
       builder: (quote, reload) => Column(
         children: [
           Expanded(
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                RunnerPanel(
-                  title: 'Chính sách hoàn tiền',
-                  children: [
-                    Wrap(
-                      spacing: 24,
-                      children: [
-                        infoLine(
-                          'Đã thanh toán',
-                          money(quote['paidAmount'] as num?),
-                        ),
-                        infoLine(
-                          'Số tiền đề nghị',
-                          money(quote['refundAmount'] as num?),
-                        ),
-                      ],
-                    ),
-                    const Divider(),
-                    Text(
-                      quote['policyNote'] as String? ??
-                          'Chỉ xem xét hoàn do lỗi hệ thống sau khi xác minh. Không hoàn vì lý do cá nhân.',
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Số tiền đề nghị chưa phải khoản hoàn đã được duyệt.',
-                      style: TextStyle(color: AppColors.textSecondary),
-                    ),
-                  ],
-                ),
+                if (!editingBank)
+                  RunnerPanel(
+                    title: 'Chính sách hoàn tiền',
+                    children: [
+                      Wrap(
+                        spacing: 24,
+                        children: [
+                          infoLine(
+                            'Đã thanh toán',
+                            money(quote['paidAmount'] as num?),
+                          ),
+                          infoLine(
+                            'Số tiền đề nghị',
+                            money(
+                              (quote['refundAmount'] ?? quote['amount'])
+                                  as num?,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Divider(),
+                      Text(
+                        quote['policyNote'] as String? ??
+                            'Chỉ xem xét hoàn do lỗi hệ thống sau khi xác minh. Không hoàn vì lý do cá nhân.',
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Manager duyệt yêu cầu rồi chuyển khoản riêng. Chỉ hiển thị đã hoàn tiền sau khi có xác nhận chuyển khoản kèm biên nhận. Vé/BIB sẽ bị hủy khi được duyệt.',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
                 Form(
                   key: form,
                   child: RunnerPanel(
-                    title: 'Thông tin yêu cầu',
+                    title: editingBank
+                        ? 'Tài khoản nhận hoàn tiền'
+                        : 'Thông tin yêu cầu',
                     children: [
                       TextFormField(
-                        controller: reason,
+                        controller: bankName,
                         enabled: !busy,
-                        maxLength: 1000,
-                        minLines: 4,
-                        maxLines: 8,
-                        decoration: AppTheme.formField('Mô tả lỗi hệ thống'),
-                        validator: (v) => v!.trim().length < 20
-                            ? 'Mô tả ít nhất 20 ký tự.'
+                        maxLength: 120,
+                        decoration: AppTheme.formField('Ngân hàng'),
+                        validator: (v) => (v ?? '').trim().isEmpty
+                            ? 'Nhập ngân hàng nhận tiền.'
                             : null,
                       ),
                       TextFormField(
-                        controller: evidence,
+                        controller: accountNumber,
                         enabled: !busy,
-                        maxLength: 700,
-                        minLines: 2,
-                        maxLines: 5,
-                        decoration: AppTheme.formField(
-                          'Liên kết bằng chứng (không bắt buộc)',
-                        ),
-                        validator: (v) {
-                          final links = v!
-                              .split(RegExp(r'\s+'))
-                              .where((l) => l.isNotEmpty);
-                          return links.any((l) {
-                                final uri = Uri.tryParse(l);
-                                return uri == null ||
-                                    !['http', 'https'].contains(uri.scheme) ||
-                                    uri.host.isEmpty;
-                              })
-                              ? 'Nhập liên kết HTTP/HTTPS hợp lệ.'
-                              : null;
-                        },
+                        maxLength: 50,
+                        keyboardType: TextInputType.number,
+                        decoration: AppTheme.formField('Số tài khoản'),
+                        validator: (v) =>
+                            !RegExp(r'^[0-9]{1,50}$').hasMatch((v ?? '').trim())
+                            ? 'Số tài khoản chỉ gồm chữ số (tối đa 50).'
+                            : null,
                       ),
-                      if (widget.repository != null)
-                        OutlinedButton.icon(
-                          onPressed: busy ? null : attach,
-                          icon: const Icon(Icons.attach_file),
-                          label: const Text('Tải file bằng chứng'),
+                      TextFormField(
+                        controller: accountHolderName,
+                        enabled: !busy,
+                        maxLength: 120,
+                        decoration: AppTheme.formField('Tên chủ tài khoản'),
+                        validator: (v) => (v ?? '').trim().isEmpty
+                            ? 'Nhập tên chủ tài khoản.'
+                            : null,
+                      ),
+                      const Text(
+                        'Kiểm tra kỹ thông tin nhận tiền. Không thể sửa thông tin này sau khi yêu cầu được duyệt.',
+                      ),
+                      if (!editingBank) ...[
+                        TextFormField(
+                          controller: reason,
+                          enabled: !busy,
+                          maxLength: 1000,
+                          minLines: 4,
+                          maxLines: 8,
+                          decoration: AppTheme.formField('Mô tả lỗi hệ thống'),
+                          validator: (v) => v!.trim().length < 20
+                              ? 'Mô tả ít nhất 20 ký tự.'
+                              : null,
                         ),
+                        TextFormField(
+                          controller: evidence,
+                          enabled: !busy,
+                          maxLength: 700,
+                          minLines: 2,
+                          maxLines: 5,
+                          decoration: AppTheme.formField(
+                            'Liên kết bằng chứng (không bắt buộc)',
+                          ),
+                          validator: (v) {
+                            final links = v!
+                                .split(RegExp(r'\s+'))
+                                .where((l) => l.isNotEmpty);
+                            return links.any((l) {
+                                  final uri = Uri.tryParse(l);
+                                  return uri == null ||
+                                      !['http', 'https'].contains(uri.scheme) ||
+                                      uri.host.isEmpty;
+                                })
+                                ? 'Nhập liên kết HTTP/HTTPS hợp lệ.'
+                                : null;
+                          },
+                        ),
+                        if (widget.repository != null)
+                          OutlinedButton.icon(
+                            onPressed: busy ? null : attach,
+                            icon: const Icon(Icons.attach_file),
+                            label: const Text('Tải file bằng chứng'),
+                          ),
+                      ],
                     ],
                   ),
                 ),
@@ -329,7 +472,13 @@ class _RefundScreenState extends State<RefundScreen> {
                 FilledButton(
                   style: AppTheme.primaryAction,
                   onPressed: busy ? null : send,
-                  child: Text(busy ? 'Đang gửi…' : 'Gửi yêu cầu xác minh'),
+                  child: Text(
+                    busy
+                        ? 'Đang lưu…'
+                        : editingBank
+                        ? 'Lưu tài khoản nhận hoàn'
+                        : 'Gửi yêu cầu xác minh',
+                  ),
                 ),
               ],
             ),

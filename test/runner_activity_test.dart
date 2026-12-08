@@ -334,12 +334,23 @@ void main() {
             'paymentId': 'p1',
             'reason': 'Thanh toán bị ghi nhận hai lần',
             'systemErrorClaim': true,
+            'bankAccount': {
+              'bankName': 'VCB',
+              'accountNumber': '0012345678',
+              'accountHolderName': 'NGUYEN VAN A',
+            },
           });
         }
         return response({});
       });
       await api.reportPhoto('photo1', ' Sai BIB ');
-      await api.requestRefund('p1', ' Thanh toán bị ghi nhận hai lần ');
+      await api.requestRefund(
+        'p1',
+        ' Thanh toán bị ghi nhận hai lần ',
+        bankName: ' VCB ',
+        accountNumber: ' 0012345678 ',
+        accountHolderName: ' NGUYEN VAN A ',
+      );
       expect(calls, [
         '/api/v1/photo/photos/photo1/disputes',
         '/api/v1/finance/runner/refunds',
@@ -823,6 +834,209 @@ void main() {
     expect(posts, 0);
     expect(find.text('Mô tả ít nhất 20 ký tự.'), findsOneWidget);
   });
+
+  testWidgets(
+    'refund requires complete valid bank information and preserves input on failure',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      var posts = 0;
+      final api = service((r) {
+        if (r.method == 'POST') {
+          posts++;
+          return response({'message': 'Không gửi được yêu cầu, thử lại.'}, 503);
+        }
+        return response({'paidAmount': 500000, 'refundAmount': 500000});
+      });
+      await show(tester, RefundScreen(api: api, paymentId: 'p1'));
+      await fill(
+        tester,
+        'Mô tả lỗi hệ thống',
+        'Thanh toán bị ghi nhận hai lần, cần kiểm tra.',
+      );
+      await tapText(tester, 'Gửi yêu cầu xác minh');
+      expect(posts, 0);
+      expect(find.text('Nhập ngân hàng nhận tiền.'), findsOneWidget);
+      expect(find.text('Nhập tên chủ tài khoản.'), findsOneWidget);
+      await fill(tester, 'Ngân hàng', 'VCB');
+      await fill(tester, 'Số tài khoản', '001abc');
+      await fill(tester, 'Tên chủ tài khoản', 'NGUYEN VAN A');
+      await tapText(tester, 'Gửi yêu cầu xác minh');
+      expect(posts, 0);
+      expect(
+        find.text('Số tài khoản chỉ gồm chữ số (tối đa 50).'),
+        findsOneWidget,
+      );
+      await fill(tester, 'Số tài khoản', '0012345678');
+      await tapText(tester, 'Gửi yêu cầu xác minh');
+      expect(posts, 1);
+      expect(find.text('Không gửi được yêu cầu, thử lại.'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(input('Số tài khoản')).controller!.text,
+        '0012345678',
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('refund form sends bank snapshot and returns after success', (
+    tester,
+  ) async {
+    Map? posted;
+    final api = service((r) {
+      if (r.method == 'POST') posted = jsonDecode(r.body) as Map;
+      return response({'paidAmount': 500000, 'refundAmount': 500000});
+    });
+    await show(
+      tester,
+      Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => RefundScreen(api: api, paymentId: 'p1'),
+              ),
+            ),
+            child: const Text('Mở hoàn tiền'),
+          ),
+        ),
+      ),
+    );
+    await tapText(tester, 'Mở hoàn tiền');
+    await fill(tester, 'Ngân hàng', ' VCB ');
+    await fill(tester, 'Số tài khoản', '0012345678');
+    await fill(tester, 'Tên chủ tài khoản', ' NGUYEN VAN A ');
+    await fill(
+      tester,
+      'Mô tả lỗi hệ thống',
+      'Thanh toán bị ghi nhận hai lần, cần kiểm tra.',
+    );
+    await tapText(tester, 'Gửi yêu cầu xác minh');
+    expect(posted?['bankAccount'], {
+      'bankName': 'VCB',
+      'accountNumber': '0012345678',
+      'accountHolderName': 'NGUYEN VAN A',
+    });
+    expect(posted?['paymentId'], 'p1');
+    expect(posted?['systemErrorClaim'], true);
+    expect(find.text('Mở hoàn tiền'), findsOneWidget);
+  });
+
+  testWidgets(
+    'automatic refund accepts missing bank information without another claim or quote',
+    (tester) async {
+      Json refund = {
+        'id': 'refund1',
+        'paymentId': 'p1',
+        'status': 'requested',
+        'amount': 500000,
+      };
+      var writes = 0;
+      final api = service((r) {
+        if (r.method == 'PUT') {
+          writes++;
+          expect(
+            r.url.path,
+            '/api/v1/finance/runner/refunds/refund1/bank-account',
+          );
+          expect(r.headers['authorization'], 'Bearer runner-token');
+          final body = jsonDecode(r.body) as Map;
+          expect(body, {
+            'bankName': 'ACB',
+            'accountNumber': '001234',
+            'accountHolderName': 'A',
+          });
+          refund = {...refund, 'bankAccount': body};
+          return response(refund);
+        }
+        expect(r.method, 'GET');
+        if (r.url.path.endsWith('/refunds')) return response([refund]);
+        expect(r.url.path, '/api/v1/payment/mine');
+        return response([
+          {'id': 'p1', 'status': 'paid', 'amount': 500000},
+        ]);
+      });
+      await show(
+        tester,
+        PaymentHistoryScreen(
+          api: api,
+          repository: FakeRunnerRepository(),
+          user: user,
+        ),
+      );
+      await tapText(tester, 'Bổ sung tài khoản nhận hoàn');
+      expect(find.text('Mô tả lỗi hệ thống'), findsNothing);
+      await fill(tester, 'Ngân hàng', 'ACB');
+      await fill(tester, 'Số tài khoản', '001234');
+      await fill(tester, 'Tên chủ tài khoản', 'A');
+      await tapText(tester, 'Lưu tài khoản nhận hoàn');
+      expect(writes, 1);
+      expect(find.text('Sửa tài khoản nhận hoàn'), findsOneWidget);
+      await tapText(tester, 'Sửa tài khoản nhận hoàn');
+      expect(
+        tester.widget<TextField>(input('Số tài khoản')).controller!.text,
+        '001234',
+      );
+    },
+  );
+
+  for (final status in ['approved', 'refunded']) {
+    testWidgets('$status refund shows bank snapshot and prevents editing', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        PaymentHistoryScreen(
+          api: service(
+            (r) => r.url.path.endsWith('/refunds')
+                ? response([
+                    {
+                      'id': 'refund1',
+                      'paymentId': 'p1',
+                      'status': status,
+                      'amount': 500000,
+                      'bankAccount': {
+                        'bankName': 'VCB',
+                        'accountNumber': '001234',
+                        'accountHolderName': 'A',
+                      },
+                      'approvedAt': '2026-12-08T08:00:00Z',
+                      if (status == 'refunded') ...{
+                        'transferredAt': '2026-12-08T09:00:00Z',
+                        'receiptUrl': 'https://example.com/receipt.pdf',
+                      },
+                    },
+                  ])
+                : response([
+                    {
+                      'id': 'p1',
+                      'status': status == 'refunded' ? 'refunded' : 'paid',
+                      'registrationId': 'r1',
+                      'amount': 500000,
+                    },
+                  ]),
+          ),
+          repository: FakeRunnerRepository(),
+          user: user,
+        ),
+      );
+      expect(
+        find.text('Yêu cầu hoàn: ${refundStatus(status)}'),
+        findsOneWidget,
+      );
+      expect(find.text('001234'), findsOneWidget);
+      expect(find.text('Bổ sung tài khoản nhận hoàn'), findsNothing);
+      expect(find.text('Sửa tài khoản nhận hoàn'), findsNothing);
+      expect(find.text('Yêu cầu hoàn do lỗi hệ thống'), findsNothing);
+      expect(
+        find.text('Xem biên nhận hoàn tiền'),
+        status == 'refunded' ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 
   testWidgets(
     'missing course displays an availability message rather than a fake route',
