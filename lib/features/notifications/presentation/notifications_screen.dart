@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../runner/presentation/widgets/runner_widgets.dart';
 import '../data/notifications_api.dart';
 import '../data/push_notifications.dart';
@@ -132,11 +133,33 @@ class _NotificationsScreenState extends State<NotificationsScreen>
             RunnerPanel(
               title: 'Thông báo trên thiết bị',
               children: [
-                Text(
-                  push.enabled
-                      ? 'Đã bật thông báo trên thiết bị này.'
-                      : push.error ??
-                            'Bật thông báo để nhận cập nhật về vé và giải chạy.',
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: AppColors.primaryLight,
+                      foregroundColor: AppColors.primaryDark,
+                      child: Icon(
+                        push.enabled
+                            ? Icons.notifications_active_outlined
+                            : Icons.notifications_outlined,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        push.enabled
+                            ? 'Đã bật thông báo trên thiết bị này.'
+                            : push.error ??
+                                  'Bật thông báo để nhận cập nhật về vé và giải chạy.',
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          height: 1.5,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 if (!push.enabled && push.initialized)
                   TextButton.icon(
@@ -158,6 +181,20 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                           : 'Tất cả',
                     ),
                     selected: onlyUnread == unread,
+                    showCheckmark: false,
+                    backgroundColor: AppColors.surface,
+                    selectedColor: AppColors.primaryLight,
+                    side: BorderSide(
+                      color: onlyUnread == unread
+                          ? AppColors.primaryDark
+                          : AppColors.border,
+                    ),
+                    labelStyle: TextStyle(
+                      color: onlyUnread == unread
+                          ? AppColors.primaryDark
+                          : AppColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
                     onSelected: loading || mutating
                         ? null
                         : (_) {
@@ -168,14 +205,20 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                             _load();
                           },
                   ),
-                TextButton(
-                  onPressed:
-                      loading || mutating || (data?.unreadCount ?? 0) == 0
-                      ? null
-                      : _markAll,
-                  child: const Text('Đánh dấu tất cả đã đọc'),
-                ),
               ],
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: loading || mutating || (data?.unreadCount ?? 0) == 0
+                    ? null
+                    : _markAll,
+                icon: const Icon(Icons.done_all_rounded, size: 18),
+                label: const Text('Đánh dấu tất cả đã đọc'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primaryDark,
+                ),
+              ),
             ),
             const SizedBox(height: 12),
             if (loading) const LinearProgressIndicator(),
@@ -188,17 +231,29 @@ class _NotificationsScreenState extends State<NotificationsScreen>
               ),
             for (final item in data?.items ?? <RunnerNotification>[])
               Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                elevation: 0,
+                color: AppColors.surface,
+                shape: AppTheme.surfaceShape,
+                clipBehavior: Clip.antiAlias,
                 child: ListTile(
-                  contentPadding: const EdgeInsets.all(16),
-                  leading: Icon(
-                    _icon(item.category),
-                    color: item.isRead
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  leading: CircleAvatar(
+                    backgroundColor: item.isRead
+                        ? AppColors.surfaceMuted
+                        : AppColors.primaryLight,
+                    foregroundColor: item.isRead
                         ? AppColors.textMuted
                         : AppColors.primaryDark,
+                    child: Icon(_icon(item.category), size: 20),
                   ),
                   title: Text(
                     item.title,
                     style: TextStyle(
+                      color: AppColors.textPrimary,
                       fontWeight: item.isRead
                           ? FontWeight.w500
                           : FontWeight.w800,
@@ -208,51 +263,69 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const SizedBox(height: 6),
-                      Text(item.body),
+                      Text(
+                        item.body,
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          height: 1.5,
+                        ),
+                      ),
                       if (item.createdAt case final at?) ...[
                         const SizedBox(height: 8),
                         Text(
                           DateFormat('HH:mm · dd/MM/yyyy').format(at.toLocal()),
-                          style: const TextStyle(fontSize: 12),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textMuted,
+                          ),
                         ),
                       ],
                     ],
                   ),
-                  trailing: item.isRead
-                      ? null
-                      : const Icon(
+                  trailing: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (!item.isRead)
+                        const Icon(
                           Icons.circle,
-                          size: 10,
+                          size: 8,
                           color: AppColors.primaryDark,
                         ),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppColors.textMuted,
+                      ),
+                    ],
+                  ),
                   onTap: mutating ? null : () => _open(item),
                 ),
               ),
             const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                TextButton(
-                  onPressed: loading || page == 1
-                      ? null
-                      : () {
-                          page--;
-                          _load();
-                        },
-                  child: const Text('Trang trước'),
-                ),
-                Text('Trang $page'),
-                TextButton(
-                  onPressed: loading || data?.hasMore != true
-                      ? null
-                      : () {
-                          page++;
-                          _load();
-                        },
-                  child: const Text('Trang sau'),
-                ),
-              ],
-            ),
+            if (page > 1 || data?.hasMore == true)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  TextButton(
+                    onPressed: loading || page == 1
+                        ? null
+                        : () {
+                            page--;
+                            _load();
+                          },
+                    child: const Text('Trang trước'),
+                  ),
+                  Text('Trang $page'),
+                  TextButton(
+                    onPressed: loading || data?.hasMore != true
+                        ? null
+                        : () {
+                            page++;
+                            _load();
+                          },
+                    child: const Text('Trang sau'),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
