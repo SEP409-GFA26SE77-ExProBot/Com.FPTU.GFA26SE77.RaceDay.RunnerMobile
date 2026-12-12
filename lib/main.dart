@@ -9,6 +9,7 @@ import 'features/authentication/presentation/screens/login_screen.dart';
 import 'features/authentication/data/datasources/auth_local_data_source.dart';
 import 'core/network/api_client.dart';
 import 'features/runner/data/payment_callbacks.dart';
+import 'features/notifications/data/push_notifications.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -17,6 +18,7 @@ bool _handlingExpiredSession = false;
 Future<void> _sessionExpired() async {
   if (_handlingExpiredSession) return;
   _handlingExpiredSession = true;
+  await PushNotifications.instance.deactivate(removeOnServer: false);
   await AuthLocalDataSourceImpl().clearUserSession();
   navigatorKey.currentState?.pushAndRemoveUntil(
     MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -38,6 +40,7 @@ Future<void> main() async {
   } catch (e) {
     debugPrint('Could not load .env file: $e');
   }
+  await PushNotifications.instance.initialize();
   runApp(const RunnerMobileApp());
 }
 

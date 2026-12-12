@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "764432339139",
+    "project_id": "raceday-2e36a",
+    "storage_bucket": "raceday-2e36a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:764432339139:android:5b06975a61b7b0acc99276",
+        "android_client_info": {
+          "package_name": "com.example.runner_mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCffbyXKYSKvb2HCG6LiqWhvyvUjChnrPA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

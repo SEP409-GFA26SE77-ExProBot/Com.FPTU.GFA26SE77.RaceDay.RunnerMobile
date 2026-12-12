@@ -28,6 +28,19 @@ direct installation; configure a release signing key before store distribution.
 
 This repository has no iOS target, so this APK is for Android phones.
 
+## Android push notifications
+
+Place the Firebase Android app configuration at `android/app/google-services.json`.
+Its package must match `com.example.runner_mobile`. Firebase configuration is read
+from this native file; `.env` is only needed for the backend URL.
+
+After login or session restoration, the app requests notification permission and
+registers its FCM token with WebAPI. Logout removes the token. The bell opens the
+same notification inbox used by UserWeb, including unread filters and read actions.
+Foreground notifications use the Android channel `raceday_default`.
+
+See [notification setup and local verification](docs/notifications.md).
+
 ## Local backend development
 
 The remaining setup instructions use a backend running on your computer. Follow

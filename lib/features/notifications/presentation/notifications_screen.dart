@@ -1,0 +1,261 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../../../core/constants/app_colors.dart';
+import '../../runner/presentation/widgets/runner_widgets.dart';
+import '../data/notifications_api.dart';
+import '../data/push_notifications.dart';
+import '../domain/runner_notification.dart';
+
+class NotificationsScreen extends StatefulWidget {
+  final NotificationsApi api;
+  final void Function(Map<String, dynamic>) onOpen;
+  const NotificationsScreen({
+    super.key,
+    required this.api,
+    required this.onOpen,
+  });
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen>
+    with WidgetsBindingObserver {
+  NotificationPage? data;
+  String? error;
+  int page = 1;
+  bool onlyUnread = false, loading = false, mutating = false;
+  Timer? timer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    PushNotifications.instance.addListener(_updated);
+    _load();
+    timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        _load();
+      }
+    });
+  }
+
+  void _updated() {
+    if (mounted) {
+      setState(() {});
+      _load();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    PushNotifications.instance.removeListener(_updated);
+    timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (loading || !mounted) return;
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final result = await widget.api.list(page: page, onlyUnread: onlyUnread);
+      if (mounted) setState(() => data = result);
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _markAll() async {
+    if (mutating) return;
+    setState(() => mutating = true);
+    try {
+      await widget.api.markAllRead();
+      page = 1;
+      await _load();
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => mutating = false);
+    }
+  }
+
+  Future<void> _open(RunnerNotification item) async {
+    if (mutating) return;
+    setState(() => mutating = true);
+    try {
+      if (!item.isRead) await widget.api.markRead(item.id);
+      if (!mounted) return;
+      unawaited(_load());
+      widget.onOpen(item.destination);
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => mutating = false);
+    }
+  }
+
+  IconData _icon(String category) => switch (category) {
+    'ticket_confirmed' ||
+    'payment_received' => Icons.confirmation_number_outlined,
+    'registration_rejected' => Icons.error_outline,
+    'results_published' => Icons.emoji_events_outlined,
+    'race_started' || 'race_start_60m' => Icons.flag_outlined,
+    'kit_pickup' || 'race_day_minus_1' => Icons.event_outlined,
+    _ => Icons.notifications_outlined,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final push = PushNotifications.instance;
+    return Scaffold(
+      backgroundColor: AppColors.surfaceMuted,
+      appBar: AppBar(title: const Text('Thông báo')),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          children: [
+            RunnerPanel(
+              title: 'Thông báo trên thiết bị',
+              children: [
+                Text(
+                  push.enabled
+                      ? 'Đã bật thông báo trên thiết bị này.'
+                      : push.error ??
+                            'Bật thông báo để nhận cập nhật về vé và giải chạy.',
+                ),
+                if (!push.enabled && push.initialized)
+                  TextButton.icon(
+                    onPressed: () => push.enable(),
+                    icon: const Icon(Icons.notifications_active_outlined),
+                    label: const Text('Bật thông báo'),
+                  ),
+              ],
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final unread in [false, true])
+                  ChoiceChip(
+                    label: Text(
+                      unread
+                          ? 'Chưa đọc (${data?.unreadCount ?? 0})'
+                          : 'Tất cả',
+                    ),
+                    selected: onlyUnread == unread,
+                    onSelected: loading || mutating
+                        ? null
+                        : (_) {
+                            setState(() {
+                              onlyUnread = unread;
+                              page = 1;
+                            });
+                            _load();
+                          },
+                  ),
+                TextButton(
+                  onPressed:
+                      loading || mutating || (data?.unreadCount ?? 0) == 0
+                      ? null
+                      : _markAll,
+                  child: const Text('Đánh dấu tất cả đã đọc'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (loading) const LinearProgressIndicator(),
+            if (error != null) RunnerNotice(error!, onRetry: _load),
+            if (!loading && error == null && (data?.items.isEmpty ?? true))
+              RunnerNotice(
+                onlyUnread
+                    ? 'Không có thông báo chưa đọc.'
+                    : 'Bạn chưa có thông báo.',
+              ),
+            for (final item in data?.items ?? <RunnerNotification>[])
+              Card(
+                child: ListTile(
+                  contentPadding: const EdgeInsets.all(16),
+                  leading: Icon(
+                    _icon(item.category),
+                    color: item.isRead
+                        ? AppColors.textMuted
+                        : AppColors.primaryDark,
+                  ),
+                  title: Text(
+                    item.title,
+                    style: TextStyle(
+                      fontWeight: item.isRead
+                          ? FontWeight.w500
+                          : FontWeight.w800,
+                    ),
+                  ),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 6),
+                      Text(item.body),
+                      if (item.createdAt case final at?) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          DateFormat('HH:mm · dd/MM/yyyy').format(at.toLocal()),
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ],
+                  ),
+                  trailing: item.isRead
+                      ? null
+                      : const Icon(
+                          Icons.circle,
+                          size: 10,
+                          color: AppColors.primaryDark,
+                        ),
+                  onTap: mutating ? null : () => _open(item),
+                ),
+              ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                TextButton(
+                  onPressed: loading || page == 1
+                      ? null
+                      : () {
+                          page--;
+                          _load();
+                        },
+                  child: const Text('Trang trước'),
+                ),
+                Text('Trang $page'),
+                TextButton(
+                  onPressed: loading || data?.hasMore != true
+                      ? null
+                      : () {
+                          page++;
+                          _load();
+                        },
+                  child: const Text('Trang sau'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
