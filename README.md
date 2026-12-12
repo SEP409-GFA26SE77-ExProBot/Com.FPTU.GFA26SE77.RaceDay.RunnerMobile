@@ -2,7 +2,38 @@
 
 This is the Flutter mobile and web client for the RaceDay application.
 
-## Before you start
+## Install on an Android phone using the hosted backend
+
+The app uses `https://api.raceday.site` by default. In the project root, `.env`
+contains:
+
+```dotenv
+API_URL=https://api.raceday.site
+```
+
+The phone only needs internet access; a local backend and the same Wi-Fi network
+are not required.
+
+Build an APK to copy to your phone:
+
+```powershell
+flutter pub get
+flutter build apk --release
+```
+
+The installable file is `build/app/outputs/flutter-apk/app-release.apk`. Copy it
+to your Android phone, open it, and allow installation from that source when
+Android asks. This build currently uses the project's debug signing key for
+direct installation; configure a release signing key before store distribution.
+
+This repository has no iOS target, so this APK is for Android phones.
+
+## Local backend development
+
+The remaining setup instructions use a backend running on your computer. Follow
+them only when developing against a local backend instead of the hosted API.
+
+### Before you start
 
 Make sure you have:
 

@@ -15,10 +15,7 @@ class ApiEndpoints {
       }
     } catch (_) {}
 
-    if (!kIsWeb && Platform.isAndroid) {
-      return 'http://10.0.2.2:5080';
-    }
-    return 'http://localhost:5080';
+    return 'https://api.raceday.site';
   }
 
   // IAM Auth
