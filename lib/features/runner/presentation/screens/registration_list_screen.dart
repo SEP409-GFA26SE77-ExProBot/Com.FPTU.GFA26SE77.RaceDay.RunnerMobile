@@ -223,6 +223,10 @@ class _RegistrationCard extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
+                if (r.isProxy) ...[
+                  const SizedBox(height: 6),
+                  StatusPill('Đăng ký hộ · ${r.fullName}'),
+                ],
                 if (r.distanceLabel.isNotEmpty) ...[
                   const SizedBox(height: 3),
                   Text(

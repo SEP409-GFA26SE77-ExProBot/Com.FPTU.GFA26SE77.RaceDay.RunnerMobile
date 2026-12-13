@@ -84,6 +84,8 @@ class Registration {
   String get eventName => data['eventName'] as String? ?? 'Giải chạy';
   String get distanceLabel => data['distanceLabel'] as String? ?? '';
   String get fullName => data['fullName'] as String? ?? '';
+  bool get isProxy => data['isProxy'] == true;
+  String? get groupId => data['groupId'] as String?;
   String? get bib => data['bibNumber'] as String?;
   String? get ticketCode => data['ticketCode'] as String?;
   String? get rejectionReason => data['rejectionReason'] as String?;
@@ -149,6 +151,7 @@ String registrationStatusLabel(String status) => switch (status) {
 class RunnerPayment {
   final String id, status, currency;
   final String? registrationId, checkoutUrl;
+  final String? referenceId, purpose;
   final String? qrCode, accountNumber, accountName, bin, transferDescription;
   final double amount;
   final DateTime createdAt;
@@ -159,6 +162,8 @@ class RunnerPayment {
     required this.amount,
     required this.createdAt,
     this.registrationId,
+    this.referenceId,
+    this.purpose,
     this.checkoutUrl,
     this.qrCode,
     this.accountNumber,
@@ -177,6 +182,8 @@ class RunnerPayment {
       amount: amount,
       createdAt: createdAt,
       registrationId: registrationId,
+      referenceId: referenceId,
+      purpose: purpose,
       checkoutUrl: checkoutUrl ?? previous.checkoutUrl,
       qrCode: qrCode ?? previous.qrCode,
       accountNumber: accountNumber ?? previous.accountNumber,

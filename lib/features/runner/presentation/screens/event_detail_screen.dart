@@ -7,6 +7,8 @@ import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
 import '../widgets/runner_widgets.dart';
 import 'registration_form_screen.dart';
+import 'group_registration_screen.dart';
+import 'payment_screen.dart';
 import 'registration_detail_screen.dart';
 import 'results_screen.dart';
 import 'course_screen.dart';
@@ -58,7 +60,12 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       if (!mounted || generation != _loadGeneration) return;
       race = detail;
       existing = registrations
-          .where((r) => r.eventId == widget.eventId && r.status != 'cancelled')
+          .where(
+            (r) =>
+                r.eventId == widget.eventId &&
+                !r.isProxy &&
+                r.status != 'cancelled',
+          )
           .firstOrNull;
       selectedId =
           detail.distances
@@ -125,6 +132,17 @@ class _EventDetailScreenState extends State<EventDetailScreen>
             registrationId: existing!.id,
             user: widget.user,
             repository: widget.repository,
+          ),
+        ),
+      );
+    } else if (existing?.groupId != null) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PaymentScreen(
+            repository: widget.repository,
+            registrationId: existing!.id,
+            user: widget.user,
           ),
         ),
       );
@@ -229,6 +247,34 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                 textAlign: TextAlign.center,
               ),
             ),
+            if (!loading &&
+                error == null &&
+                r != null &&
+                registrationOpen &&
+                r.distances.any((d) => d.hasSlot))
+              OutlinedButton.icon(
+                key: const Key('register-group'),
+                onPressed: () async {
+                  _active = false;
+                  _boundaryTimer?.cancel();
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => GroupRegistrationScreen(
+                        race: r,
+                        user: widget.user,
+                        repository: widget.repository,
+                      ),
+                    ),
+                  );
+                  if (mounted) {
+                    _active = true;
+                    await _load();
+                  }
+                },
+                icon: const Icon(Icons.group_add_outlined),
+                label: const Text('Đăng ký nhóm / đăng ký hộ'),
+              ),
           ],
         ),
       ),

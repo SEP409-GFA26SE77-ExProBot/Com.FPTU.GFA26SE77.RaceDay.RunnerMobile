@@ -61,6 +61,8 @@ RunnerPayment paymentFromJson(Json j) => RunnerPayment(
   id: j['id'] as String,
   status: j['status'] as String,
   registrationId: j['registrationId'] as String?,
+  referenceId: j['referenceId'] as String?,
+  purpose: j['purpose'] as String?,
   checkoutUrl: j['checkoutUrl'] as String?,
   amount: (j['amount'] as num).toDouble(),
   currency: j['currency'] as String? ?? 'VND',

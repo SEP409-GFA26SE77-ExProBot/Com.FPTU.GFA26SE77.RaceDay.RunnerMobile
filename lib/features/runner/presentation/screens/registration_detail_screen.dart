@@ -155,7 +155,9 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
       context,
       MaterialPageRoute(
         builder: (_) =>
-            race != null && registration?.status == 'pending_payment'
+            race != null &&
+                registration?.status == 'pending_payment' &&
+                registration?.groupId == null
             ? RegistrationFormScreen(
                 race: race!,
                 resumeRegistration: registration,
@@ -245,6 +247,8 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                       RunnerPanel(
                         title: r.eventName,
                         children: [
+                          if (r.isProxy) const StatusPill('Đăng ký hộ'),
+                          infoLine('Người tham gia', r.fullName),
                           if (r.status != 'pending_approval')
                             StatusPill(r.statusLabel),
                           infoLine('Cự ly', r.distanceLabel),
@@ -275,7 +279,9 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                           label: Text(
                             reconciliation
                                 ? 'Kiểm tra trạng thái thanh toán'
-                                : 'Tiếp tục thanh toán',
+                                : r.groupId == null
+                                ? 'Tiếp tục thanh toán'
+                                : 'Thanh toán chung cả nhóm',
                           ),
                         ),
                       if (r.status == 'rejected') ...[

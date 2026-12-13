@@ -5,8 +5,10 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../authentication/domain/entities/user_entity.dart';
 import '../../domain/runner_repository.dart';
+import '../../data/registration_groups_api.dart';
 import '../controllers/payment_controller.dart';
 import '../widgets/runner_widgets.dart';
+import 'registration_detail_screen.dart';
 
 enum PaymentOutcome { paid, cancelled }
 
@@ -14,11 +16,13 @@ class PaymentScreen extends StatefulWidget {
   final RunnerRepository repository;
   final String registrationId;
   final UserEntity user;
+  final RegistrationGroupsApi? groupsApi;
   const PaymentScreen({
     super.key,
     required this.repository,
     required this.registrationId,
     required this.user,
+    this.groupsApi,
   });
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
@@ -36,6 +40,8 @@ class _PaymentScreenState extends State<PaymentScreen>
       repository: widget.repository,
       registrationId: widget.registrationId,
       userId: widget.user.id ?? widget.user.username,
+      groupsApi:
+          widget.groupsApi ?? RegistrationGroupsApi(token: widget.user.token),
     )..addListener(_changed);
     WidgetsBinding.instance.addObserver(this);
     controller.refresh(prepareCheckout: true);
@@ -51,10 +57,8 @@ class _PaymentScreenState extends State<PaymentScreen>
     setState(() {});
     if (!controller.busy &&
         controller.verified &&
-        [
-          'pending_approval',
-          'confirmed',
-        ].contains(controller.registration?.status) &&
+        controller.group == null &&
+        controller.settled &&
         _success == null &&
         Navigator.canPop(context)) {
       _success = Timer(const Duration(milliseconds: 600), () {
@@ -84,8 +88,10 @@ class _PaymentScreenState extends State<PaymentScreen>
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Hủy thanh toán?'),
-        content: const Text(
-          'Hủy đơn chưa thanh toán và xóa form để đăng ký lại. Nếu vừa chuyển tiền, hãy kiểm tra thanh toán trước.',
+        content: Text(
+          controller.group == null
+              ? 'Hủy đơn chưa thanh toán và xóa form để đăng ký lại. Nếu vừa chuyển tiền, hãy kiểm tra thanh toán trước.'
+              : 'Hủy toàn bộ nhóm và nhả chỗ cho tất cả thành viên. Nếu vừa chuyển tiền, hãy kiểm tra thanh toán trước.',
         ),
         actions: [
           TextButton(
@@ -130,11 +136,9 @@ class _PaymentScreenState extends State<PaymentScreen>
     final r = controller.registration;
     final p = controller.payment;
     final pending =
-        r?.status == 'pending_payment' && p != null && p.status == 'pending';
+        controller.orderPending && p != null && p.status == 'pending';
     final canCancel =
-        controller.verified &&
-        r?.status == 'pending_payment' &&
-        p?.paid != true;
+        controller.verified && controller.orderPending && p?.paid != true;
     final mock = controller.isMock && pending;
     final primaryButton = FilledButton.styleFrom(
       backgroundColor: AppColors.primaryDark,
@@ -151,7 +155,10 @@ class _PaymentScreenState extends State<PaymentScreen>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (r.status == 'pending_payment')
+                  if (controller.orderPending ||
+                      (controller.group != null &&
+                          !controller.settled &&
+                          p?.paid == true))
                     FilledButton.icon(
                       style: primaryButton,
                       onPressed: controller.busy
@@ -169,9 +176,13 @@ class _PaymentScreenState extends State<PaymentScreen>
                             ? PaymentOutcome.cancelled
                             : PaymentOutcome.paid,
                       ),
-                      child: const Text('Về chi tiết đăng ký'),
+                      child: Text(
+                        controller.group == null
+                            ? 'Về chi tiết đăng ký'
+                            : 'Về danh sách vé',
+                      ),
                     ),
-                  if (r.status != 'pending_payment')
+                  if (!controller.orderPending)
                     TextButton(
                       onPressed: controller.busy
                           ? null
@@ -220,7 +231,13 @@ class _PaymentScreenState extends State<PaymentScreen>
                                 fontWeight: FontWeight.w800,
                               ),
                         ),
-                        if (r.distanceLabel.isNotEmpty)
+                        if (controller.group != null)
+                          Text(
+                            '${controller.group!.members.length} người · Một giao dịch cho cả nhóm',
+                            style: const TextStyle(color: Color(0xFFDCE5F2)),
+                          ),
+                        if (controller.group == null &&
+                            r.distanceLabel.isNotEmpty)
                           Text(
                             r.distanceLabel,
                             style: const TextStyle(color: Color(0xFFDCE5F2)),
@@ -232,7 +249,9 @@ class _PaymentScreenState extends State<PaymentScreen>
                         ),
                         Text(
                           money(
-                            p?.amount ?? r.price,
+                            p?.amount ??
+                                controller.group?.totalAmount ??
+                                r.price,
                             p?.currency ?? r.currency,
                           ),
                           style: Theme.of(context).textTheme.headlineSmall
@@ -242,12 +261,58 @@ class _PaymentScreenState extends State<PaymentScreen>
                               ),
                         ),
                         const SizedBox(height: 10),
-                        StatusPill(r.statusLabel),
+                        StatusPill(
+                          controller.group == null
+                              ? r.statusLabel
+                              : controller.orderPending
+                              ? 'Chờ thanh toán cả nhóm'
+                              : controller.group!.status == 'cancelled'
+                              ? 'Đã hủy nhóm'
+                              : controller.settled
+                              ? 'Đã xử lý thanh toán nhóm'
+                              : 'Đang cập nhật vé',
+                        ),
                       ],
                     ),
                   ),
                 ),
                 const SizedBox(height: 12),
+                if (controller.group != null) ...[
+                  if (controller.group!.heldUntil != null)
+                    infoLine(
+                      'Giữ chỗ đến',
+                      localTime(controller.group!.heldUntil),
+                    ),
+                  RunnerPanel(
+                    title: 'Vé của từng thành viên',
+                    children: [
+                      for (final member in controller.group!.members)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(member.fullName),
+                          subtitle: Text(
+                            '${member.distanceLabel} · ${member.isProxy ? "Đăng ký hộ" : "Chính bạn"}\n${member.statusLabel}${member.bib == null ? "" : " · BIB ${member.bib}"}',
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: member.status == 'pending_payment'
+                              ? null
+                              : () async {
+                                  await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => RegistrationDetailScreen(
+                                        registrationId: member.id,
+                                        user: widget.user,
+                                        repository: widget.repository,
+                                      ),
+                                    ),
+                                  );
+                                  if (mounted) controller.refresh();
+                                },
+                        ),
+                    ],
+                  ),
+                ],
                 if (controller.needsReconciliation)
                   const RunnerNotice(
                     'Đã nhận thanh toán, đăng ký đang cần xử lý. Vui lòng liên hệ Ban tổ chức và cung cấp mã đăng ký.',
