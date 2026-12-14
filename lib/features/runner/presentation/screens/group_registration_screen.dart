@@ -304,8 +304,9 @@ class _GroupRegistrationScreenState extends State<GroupRegistrationScreen> {
           if (e is AppException &&
               e.statusCode != null &&
               e.statusCode! >= 400 &&
-              e.statusCode! < 500)
+              e.statusCode! < 500) {
             uncertain = false;
+          }
           await _save();
           rethrow;
         }
