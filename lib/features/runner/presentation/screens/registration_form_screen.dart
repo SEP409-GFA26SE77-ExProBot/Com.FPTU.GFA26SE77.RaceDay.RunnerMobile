@@ -12,6 +12,9 @@ import '../../domain/registration_form_rules.dart';
 import '../../domain/registration_form_values.dart';
 import '../../domain/registration_validation.dart';
 import '../widgets/runner_widgets.dart';
+import '../widgets/event_runner_info.dart';
+import '../widgets/runner_terms_links.dart';
+import '../../data/runner_activity_api.dart';
 import 'payment_screen.dart';
 
 class RegistrationFormScreen extends StatefulWidget {
@@ -714,6 +717,10 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           RunnerPanel(
             title: 'Thông tin bổ sung',
             children: [
+              RaceKitLink(
+                eventId: widget.race.id,
+                api: RunnerActivityApi(token: widget.user.token),
+              ),
               _dropdown(
                 'shirtSize',
                 'Size áo (tùy chọn)',
@@ -802,6 +809,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
             RunnerPanel(
               title: 'Điều khoản trách nhiệm',
               children: [
+                const RunnerTermsLinks(),
                 CheckboxListTile(
                   key: const Key('liability'),
                   contentPadding: EdgeInsets.zero,
@@ -829,6 +837,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
         RunnerPanel(
           title: 'Phương thức thanh toán',
           children: [
+            const RunnerTermsLinks(),
             const ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.qr_code_2),

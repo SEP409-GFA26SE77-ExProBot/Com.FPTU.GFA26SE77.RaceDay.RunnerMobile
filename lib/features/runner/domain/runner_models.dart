@@ -39,6 +39,8 @@ class RaceDetail {
   final String? banner, description, endDate, startTime;
   final DateTime? opensAt, closesAt, packageExpiresAt;
   final List<RaceDistance> distances;
+  final Json rules;
+  final List<Json> prizes;
   const RaceDetail({
     required this.id,
     required this.name,
@@ -49,6 +51,8 @@ class RaceDetail {
     required this.organizerEmail,
     required this.organizerPhone,
     required this.distances,
+    this.rules = const {},
+    this.prizes = const [],
     this.banner,
     this.description,
     this.endDate,

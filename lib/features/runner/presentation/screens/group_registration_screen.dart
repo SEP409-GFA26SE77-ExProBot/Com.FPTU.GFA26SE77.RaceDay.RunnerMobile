@@ -9,6 +9,7 @@ import '../../domain/registration_group.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
 import '../widgets/runner_widgets.dart';
+import '../widgets/runner_terms_links.dart';
 import 'payment_screen.dart';
 import 'registration_form_screen.dart';
 
@@ -544,6 +545,7 @@ class _GroupRegistrationScreenState extends State<GroupRegistrationScreen> {
                         RunnerPanel(
                           title: 'Xác nhận đăng ký nhóm',
                           children: [
+                            const RunnerTermsLinks(),
                             CheckboxListTile(
                               key: const Key('group-liability'),
                               contentPadding: EdgeInsets.zero,

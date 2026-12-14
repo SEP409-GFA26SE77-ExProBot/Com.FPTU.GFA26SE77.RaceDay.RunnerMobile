@@ -6,6 +6,9 @@ import '../../../authentication/domain/entities/user_entity.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
 import '../widgets/runner_widgets.dart';
+import '../widgets/event_runner_info.dart';
+import '../widgets/runner_terms_links.dart';
+import 'event_reports_screen.dart';
 import 'registration_form_screen.dart';
 import 'group_registration_screen.dart';
 import 'payment_screen.dart';
@@ -411,6 +414,11 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                             infoLine('Giới thiệu', r.description),
                           ],
                         ),
+                      RaceKitLink(
+                        eventId: r.id,
+                        api: RunnerActivityApi(token: widget.user.token),
+                      ),
+                      EventRunnerInfo(race: r),
                       if (r.distances.isNotEmpty)
                         RunnerPanel(
                           title: 'Đường chạy và kết quả',
@@ -484,6 +492,20 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                             ],
                           ],
                         ),
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => EventReportsScreen(
+                              eventId: r.id,
+                              api: RunnerActivityApi(token: widget.user.token),
+                            ),
+                          ),
+                        ),
+                        icon: const Icon(Icons.flag_outlined),
+                        label: const Text('Báo cáo vi phạm giải tới RaceDay'),
+                      ),
+                      const RunnerTermsLinks(),
                       if (r.organizerName.isNotEmpty ||
                           r.organizerEmail.isNotEmpty ||
                           r.organizerPhone.isNotEmpty)

@@ -21,6 +21,10 @@ RaceDetail raceDetailFromJson(Json j, {DateTime? utcNow}) {
     opensAt: date('registrationOpensAtUtc'),
     closesAt: date('registrationClosesAtUtc'),
     packageExpiresAt: date('packageExpiresAtUtc'),
+    rules: Map<String, dynamic>.from(j['rules'] as Map? ?? {}),
+    prizes: (j['prizes'] as List? ?? [])
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList(),
     distances: (j['distances'] as List? ?? []).map((raw) {
       final d = Map<String, dynamic>.from(raw);
       // Current API uses basePrice; older servers returned price.
