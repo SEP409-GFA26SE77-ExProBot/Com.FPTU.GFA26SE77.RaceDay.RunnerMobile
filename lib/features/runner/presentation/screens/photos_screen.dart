@@ -15,12 +15,15 @@ class PhotosScreen extends StatefulWidget {
   final RunnerActivityApi api;
   final RunnerRepository repository;
   final Registration? initial;
+  final String? initialEventId, initialBib;
   final SharePlus? sharing;
   const PhotosScreen({
     super.key,
     required this.api,
     required this.repository,
     this.initial,
+    this.initialEventId,
+    this.initialBib,
     this.sharing,
   });
   @override
@@ -88,14 +91,29 @@ class _PhotosScreenState extends State<PhotosScreen> {
     if (!mounted) {
       return (events: <Json>[], registrations: registrations, warning: warning);
     }
+    final requestedEvent = widget.initialEventId;
+    if (requestedEvent != null && !options.containsKey(requestedEvent)) {
+      final event = await widget.repository.event(requestedEvent);
+      options[requestedEvent] = {'id': event.id, 'name': event.name};
+    }
+    if (!mounted) {
+      return (events: <Json>[], registrations: registrations, warning: warning);
+    }
     final initial =
         registrations.where((r) => r.id == widget.initial?.id).firstOrNull ??
         registrations.firstOrNull;
     if (selectedEvent == null || !options.containsKey(selectedEvent)) {
-      selectedEvent = initial?.eventId ?? options.keys.firstOrNull;
+      selectedEvent =
+          requestedEvent ?? initial?.eventId ?? options.keys.firstOrNull;
     }
     if (!initialized) {
-      bib.text = initial?.bib ?? '';
+      bib.text =
+          widget.initialBib ??
+          registrations
+              .where((r) => r.eventId == selectedEvent)
+              .firstOrNull
+              ?.bib ??
+          '';
       if (selectedEvent != null && bib.text.isNotEmpty) {
         searchedEvent = selectedEvent;
         searchedBib = bib.text;

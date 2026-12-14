@@ -26,8 +26,38 @@ The app uses these existing endpoints with the signed-in runner's Bearer token:
 | Read one | `POST /api/v1/event/notifications/{id}/read` |
 | Read all | `POST /api/v1/event/notifications/read-all` |
 
-Push clicks open native registrations, registration details, event details or results.
-Unrecognized/external URLs are not opened. The inbox remains available if push permission is denied.
+Push clicks use `NotificationTarget` and `runnerNotificationDestination` to open native screens.
+The inbox remains available if push permission is denied.
+
+## Native link routing
+
+| UserWeb path | Native destination |
+| --- | --- |
+| `/results` | Results hub, or the event leaderboard when `eventId` is supplied in the URL/payload |
+| `/results/{eventId}?distanceId=...` | Event leaderboard with the selected distance |
+| `/photos?eventId=...&bib=...` | Photo search with the event and BIB preserved |
+| `/photos?photoId=...` | Photo detail |
+| `/certificates`, `/certificates/{registrationId}` | Certificate list/detail |
+| `/payments?paymentId=...` | Payment history, optionally focused on one owned payment |
+| `/payments/{paymentId}/continue` | Resolve the owned payment to its individual/group registration before opening checkout |
+| `/disputes`, `/disputes/detail?complaintId=...` | Complaint list/detail |
+| `/dispute/{eventId}?distanceId=...` | Complaint form restricted to the linked event/distance |
+| `/registered-events` | Registered events |
+
+Existing registration and event links remain supported. Inbox metadata is preserved,
+including event, distance and registration identifiers. A payment return/link does not establish payment success.
+
+Relative paths, `https://raceday.site/...`, `https://www.raceday.site/...`, and
+`raceday://runner/...` use the same routing. Other hosts, credentials, unexpected ports,
+unsupported schemes and unsupported paths are rejected. External app links wait in
+the existing pending-open notifier until the authenticated Home screen is ready.
+The existing `raceday://payment-return` handling remains separate.
+
+Android registers the `raceday://runner` scheme and selected HTTPS runner paths.
+Opening HTTPS links directly from another app additionally requires each domain to
+serve a matching `/.well-known/assetlinks.json` for `com.example.runner_mobile` and
+the signing certificate of the installed build. Hosting/domain verification is separate
+from this app change; notification taps and custom-scheme links do not depend on it.
 
 ## Local verification (13/12/2026)
 
@@ -51,3 +81,10 @@ and were created only for this local fixture account. No production API was used
 
 Automated validation: `flutter analyze --no-pub` and `flutter test --no-pub` (119 tests).
 Native build: `flutter build apk --debug --no-pub`.
+
+## Routing validation (14/12/2026)
+
+- `flutter test --no-pub`: 159 tests passed, including routing identifiers, specific-resource navigation, pending links before Home and taps while Home is mounted.
+- `flutter analyze --no-pub --no-fatal-infos`: no errors or warnings; the existing brace-style info at `group_registration_screen.dart:308` remains.
+- `flutter build apk --debug --no-pub`: passed.
+- This routing change has not been verified on a device with real FCM taps or domain-associated HTTPS links.

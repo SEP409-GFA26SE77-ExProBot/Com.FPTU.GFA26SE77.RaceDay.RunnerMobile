@@ -40,6 +40,26 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="raceday" android:host="payment-return" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="raceday" android:host="runner" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="raceday.site" />
+                <data android:scheme="https" android:host="www.raceday.site" />
+                <data android:pathPrefix="/results" />
+                <data android:pathPrefix="/photos" />
+                <data android:pathPrefix="/certificates" />
+                <data android:pathPrefix="/payments" />
+                <data android:pathPrefix="/dispute" />
+                <data android:pathPrefix="/my-registrations" />
+                <data android:pathPrefix="/registered-events" />
+            </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

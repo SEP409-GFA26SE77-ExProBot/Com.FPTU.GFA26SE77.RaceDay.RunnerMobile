@@ -31,11 +31,13 @@ class PaymentHistoryScreen extends StatefulWidget {
   final RunnerActivityApi api;
   final RunnerRepository repository;
   final UserEntity user;
+  final String? paymentId;
   const PaymentHistoryScreen({
     super.key,
     required this.api,
     required this.repository,
     required this.user,
+    this.paymentId,
   });
   @override
   State<PaymentHistoryScreen> createState() => _PaymentHistoryScreenState();
@@ -54,7 +56,12 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
             .toString()
             .compareTo((a['createdAt'] ?? a['createdAtUtc'] ?? '').toString()),
       );
-    return (payments, data[1]);
+    return (
+      payments
+          .where((p) => widget.paymentId == null || p['id'] == widget.paymentId)
+          .toList(),
+      data[1],
+    );
   }
 
   @override
@@ -72,7 +79,12 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
             icon: const Icon(Icons.refresh),
             label: const Text('Cập nhật giao dịch'),
           ),
-          if (data.$1.isEmpty) const RunnerNotice('Bạn chưa có giao dịch.'),
+          if (data.$1.isEmpty)
+            RunnerNotice(
+              widget.paymentId == null
+                  ? 'Bạn chưa có giao dịch.'
+                  : 'Không tìm thấy giao dịch được liên kết trong tài khoản của bạn.',
+            ),
           ...data.$1.map((p) {
             final refund = data.$2
                 .where((r) => r['paymentId'] == p['id'])

@@ -157,11 +157,14 @@ class CreateComplaintScreen extends StatefulWidget {
   final RunnerActivityApi api;
   final RunnerRepository repository;
   final Registration? initial;
+  final String? initialEventId, initialDistanceId;
   const CreateComplaintScreen({
     super.key,
     required this.api,
     required this.repository,
     this.initial,
+    this.initialEventId,
+    this.initialDistanceId,
   });
   @override
   State<CreateComplaintScreen> createState() => _CreateComplaintScreenState();
@@ -186,7 +189,15 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
   List<String> get links =>
       evidence.text.split(RegExp(r'\s+')).where((v) => v.isNotEmpty).toList();
   Future<List<Registration>> load() async {
-    final rows = await widget.repository.registrations();
+    final rows = (await widget.repository.registrations())
+        .where(
+          (r) =>
+              (widget.initialEventId == null ||
+                  r.eventId == widget.initialEventId) &&
+              (widget.initialDistanceId == null ||
+                  r.distanceId == widget.initialDistanceId),
+        )
+        .toList();
     selected =
         rows.where((r) => r.id == widget.initial?.id).firstOrNull ??
         rows.firstOrNull;

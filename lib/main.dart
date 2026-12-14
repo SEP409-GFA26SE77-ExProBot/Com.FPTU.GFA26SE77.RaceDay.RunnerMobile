@@ -10,6 +10,7 @@ import 'features/authentication/data/datasources/auth_local_data_source.dart';
 import 'core/network/api_client.dart';
 import 'features/runner/data/payment_callbacks.dart';
 import 'features/notifications/data/push_notifications.dart';
+import 'features/notifications/domain/runner_notification.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -34,6 +35,7 @@ Future<void> _sessionExpired() async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) AppLinks();
   ApiClient.onSessionExpired = _sessionExpired;
   try {
     await dotenv.load(fileName: '.env');
@@ -57,14 +59,18 @@ class _RunnerMobileAppState extends State<RunnerMobileApp> {
   void initState() {
     super.initState();
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      links = AppLinks().uriLinkStream.listen(
-        (uri) {
-          final id = PaymentCallbacks.registrationFromLink(uri);
-          if (id != null) PaymentCallbacks.pendingReturn.value = id;
-        },
-        onError: (Object e) =>
-            debugPrint('Payment return link unavailable: $e'),
-      );
+      links = AppLinks().uriLinkStream.listen((uri) {
+        final id = PaymentCallbacks.registrationFromLink(uri);
+        if (id != null) {
+          PaymentCallbacks.pendingReturn.value = id;
+        } else {
+          final data = {'url': uri.toString()};
+          if (NotificationTarget.fromData(data).route !=
+              NotificationRoute.inbox) {
+            PushNotifications.instance.pendingOpen.value = data;
+          }
+        }
+      }, onError: (Object e) => debugPrint('App link unavailable: $e'));
     }
   }
 

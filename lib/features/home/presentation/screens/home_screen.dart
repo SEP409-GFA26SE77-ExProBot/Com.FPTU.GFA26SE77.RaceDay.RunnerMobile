@@ -26,17 +26,19 @@ import '../../../notifications/data/push_notifications.dart';
 import '../../../notifications/domain/runner_notification.dart';
 import '../../../notifications/presentation/notifications_screen.dart';
 import '../../../runner/data/runner_activity_api.dart';
-import '../../../runner/presentation/screens/results_screen.dart';
+import '../../../notifications/presentation/runner_notification_destination.dart';
 
 class HomeScreen extends StatefulWidget {
   final UserEntity user;
   final HomeController? controller;
   final RunnerRepository? repository;
+  final RunnerActivityApi? activityApi;
   const HomeScreen({
     super.key,
     required this.user,
     this.controller,
     this.repository,
+    this.activityApi,
   });
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -115,37 +117,31 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _openNotification(Map<String, dynamic> data) async {
     if (!mounted) return;
     final target = NotificationTarget.fromData(data);
-    switch (target.route) {
-      case NotificationRoute.inbox:
-        if (ModalRoute.of(context)?.isCurrent == true) {
-          await _openNotifications();
-        }
-      case NotificationRoute.registrations:
-        Navigator.popUntil(context, (route) => route.isFirst);
-        setState(() => tab = 1);
+    if (target.route == NotificationRoute.inbox) {
+      if (ModalRoute.of(context)?.isCurrent == true) await _openNotifications();
+    } else if (target.route == NotificationRoute.registrations) {
+      Navigator.popUntil(context, (route) => route.isFirst);
+      setState(() => tab = 1);
+      controller.setActive(false);
+    } else {
+      final screen = runnerNotificationDestination(
+        target,
+        user: widget.user,
+        repository: repository,
+        api: widget.activityApi ?? RunnerActivityApi(token: widget.user.token),
+      );
+      if (screen != null) {
         controller.setActive(false);
-      case NotificationRoute.registration:
         await Navigator.push(
           context,
-          MaterialPageRoute(
-            builder: (_) => RegistrationDetailScreen(
-              registrationId: target.id!,
-              user: widget.user,
-              repository: repository,
-            ),
-          ),
+          MaterialPageRoute(builder: (_) => screen),
         );
-      case NotificationRoute.event:
-        await _open(target.id!);
-      case NotificationRoute.results:
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => MyResultsScreen(
-              api: RunnerActivityApi(token: widget.user.token),
-            ),
-          ),
-        );
+        if (mounted) {
+          controller.setActive(
+            tab == 0 && (ModalRoute.of(context)?.isCurrent ?? false),
+          );
+        }
+      }
     }
     if (mounted) _refreshNotifications();
   }
