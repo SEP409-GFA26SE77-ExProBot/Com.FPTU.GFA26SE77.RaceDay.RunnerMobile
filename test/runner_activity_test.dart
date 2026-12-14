@@ -709,6 +709,10 @@ void main() {
       final pages = <String>[];
       final repo = FakeRunnerRepository()..status = 'confirmed';
       final api = service((r) {
+        if (r.url.path == '/api/v1/event' ||
+            r.url.path.endsWith('/public/event-ids')) {
+          return response([]);
+        }
         expect(r.url.queryParameters['bib'], '1001');
         pages.add(r.url.queryParameters['page']!);
         return response({'items': [], 'total': 21});

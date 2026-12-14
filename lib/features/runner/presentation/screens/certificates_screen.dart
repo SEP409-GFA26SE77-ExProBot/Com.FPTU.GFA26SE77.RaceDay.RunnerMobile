@@ -9,6 +9,7 @@ import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
 import '../widgets/activity_widgets.dart';
 import '../widgets/runner_widgets.dart';
+import '../runner_exports.dart';
 
 class CertificatesScreen extends StatelessWidget {
   final RunnerActivityApi api;
@@ -74,7 +75,8 @@ class CertificateScreen extends StatefulWidget {
 class _CertificateScreenState extends State<CertificateScreen> {
   final artwork = GlobalKey();
   bool busy = false;
-  Future<void> download() async {
+  Future<void> download({bool pdf = false}) async {
+    if (busy) return;
     setState(() => busy = true);
     try {
       await WidgetsBinding.instance.endOfFrame;
@@ -83,7 +85,18 @@ class _CertificateScreenState extends State<CertificateScreen> {
       final image = await boundary.toImage(pixelRatio: 3);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
-      if (mounted && bytes != null) {
+      if (bytes == null) throw Exception('Không xuất được chứng nhận.');
+      if (pdf) {
+        final document = await certificatePdf(bytes.buffer.asUint8List());
+        final saved = await saveRunnerFile(
+          document,
+          'raceday-certificate-${widget.registrationId}.pdf',
+          'application/pdf',
+        );
+        if (saved && mounted) {
+          activityMessage(context, 'Đã lưu chứng nhận PDF.');
+        }
+      } else if (mounted) {
         await saveImage(
           context,
           bytes.buffer.asUint8List(),
@@ -125,23 +138,41 @@ class _CertificateScreenState extends State<CertificateScreen> {
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 600),
-                    child: RepaintBoundary(
-                      key: artwork,
-                      child: _CertificateArtwork(data: data),
+                    child: AspectRatio(
+                      aspectRatio: 1.41421356237,
+                      child: FittedBox(
+                        fit: BoxFit.contain,
+                        child: SizedBox(
+                          width: 600,
+                          child: RepaintBoundary(
+                            key: artwork,
+                            child: _CertificateArtwork(data: data),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
             RunnerActionBar(
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  style: AppTheme.primaryAction,
-                  onPressed: busy ? null : download,
-                  icon: const Icon(Icons.download),
-                  label: Text(busy ? 'Đang xuất ảnh…' : 'Lưu chứng nhận PNG'),
-                ),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: busy ? null : () => download(pdf: true),
+                    icon: const Icon(Icons.picture_as_pdf_outlined),
+                    label: Text(busy ? 'Đang xuất…' : 'Lưu chứng nhận PDF'),
+                  ),
+                  FilledButton.icon(
+                    style: AppTheme.primaryAction,
+                    onPressed: busy ? null : () => download(),
+                    icon: const Icon(Icons.download),
+                    label: Text(busy ? 'Đang xuất ảnh…' : 'Lưu chứng nhận PNG'),
+                  ),
+                ],
               ),
             ),
           ],

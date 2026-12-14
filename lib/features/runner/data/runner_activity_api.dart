@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/errors/app_exceptions.dart';
+import '../domain/leaderboard_page.dart';
 import '../domain/runner_models.dart';
 
 class ActivityPage {
@@ -104,19 +106,39 @@ class RunnerActivityApi {
       jsonRows(await get('photo/me/disputes'));
   Future<List<Json>> myResults() async =>
       jsonRows(await get('event/leaderboards/mine'));
+  Future<List<Json>> events() async => jsonRows(await get('event'));
+  Future<Set<String>> photoEventIds() async =>
+      (await get('photo/public/event-ids') as List).cast<String>().toSet();
+  Future<Json?> myLeaderboard(
+    String eventId,
+    String distanceId,
+    String gender,
+  ) async {
+    try {
+      return personalLeaderboard(
+        await get('event/leaderboards/mine', {
+          'eventId': eventId,
+          'distanceId': distanceId,
+          'gender': gender,
+        }),
+      );
+    } on AppException catch (e) {
+      if (e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
   Future<List<Json>> distances(String eventId) async =>
       jsonRows(await get('event/distances', {'eventId': eventId}));
-  Future<ActivityPage> leaderboard(
+  Future<LeaderboardPage> leaderboard(
     String eventId,
     String distanceId,
     String gender, {
     int page = 1,
-  }) async => ActivityPage.fromJson(
-    Json.from(
-      await get(
-        'event/${Uri.encodeComponent(eventId)}/distances/${Uri.encodeComponent(distanceId)}/leaderboard',
-        {'gender': gender, 'page': '$page', 'pageSize': '50'},
-      ),
+  }) async => LeaderboardPage.fromResponse(
+    await get(
+      'event/${Uri.encodeComponent(eventId)}/distances/${Uri.encodeComponent(distanceId)}/leaderboard',
+      {'gender': gender, 'page': '$page', 'pageSize': '50'},
     ),
     page,
     50,
