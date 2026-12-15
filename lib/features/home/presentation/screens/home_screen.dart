@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../shared/widgets/brand_logo.dart';
@@ -20,16 +21,24 @@ import '../widgets/event_card.dart';
 import '../widgets/event_filter_sheet.dart';
 import '../widgets/event_pagination_bar.dart';
 import '../widgets/home_search_toolbar.dart';
+import '../../../notifications/data/notifications_api.dart';
+import '../../../notifications/data/push_notifications.dart';
+import '../../../notifications/domain/runner_notification.dart';
+import '../../../notifications/presentation/notifications_screen.dart';
+import '../../../runner/data/runner_activity_api.dart';
+import '../../../notifications/presentation/runner_notification_destination.dart';
 
 class HomeScreen extends StatefulWidget {
   final UserEntity user;
   final HomeController? controller;
   final RunnerRepository? repository;
+  final RunnerActivityApi? activityApi;
   const HomeScreen({
     super.key,
     required this.user,
     this.controller,
     this.repository,
+    this.activityApi,
   });
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -40,18 +49,101 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late final RunnerRepository repository;
   final ScrollController _scrollController = ScrollController();
   int tab = 0;
+  int unreadNotifications = 0;
+  bool _loadingNotifications = false;
+  Timer? _notificationTimer;
+  late final NotificationsApi notifications;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    controller = widget.controller ?? HomeController();
+    controller = widget.controller ?? HomeController(token: widget.user.token);
     repository =
         widget.repository ?? RunnerRepositoryImpl(token: widget.user.token);
     controller.addListener(_changed);
     controller.fetchEvents();
     PaymentCallbacks.pendingReturn.addListener(_paymentReturn);
     WidgetsBinding.instance.addPostFrameCallback((_) => _paymentReturn());
+    notifications = NotificationsApi(token: widget.user.token);
+    PushNotifications.instance.addListener(_pushUpdated);
+    PushNotifications.instance.pendingOpen.addListener(_notificationOpened);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(PushNotifications.instance.activate(widget.user));
+      _refreshNotifications();
+      _notificationOpened();
+    });
+    _notificationTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        _refreshNotifications();
+      }
+    });
+  }
+
+  void _pushUpdated() => _refreshNotifications();
+
+  Future<void> _refreshNotifications() async {
+    if (_loadingNotifications || !mounted) return;
+    _loadingNotifications = true;
+    try {
+      final page = await notifications.list();
+      if (mounted) setState(() => unreadNotifications = page.unreadCount);
+    } catch (_) {
+      // Keep navigation available if the notification inbox cannot be refreshed.
+    } finally {
+      _loadingNotifications = false;
+    }
+  }
+
+  void _notificationOpened() {
+    final data = PushNotifications.instance.pendingOpen.value;
+    if (data == null || !mounted) return;
+    PushNotifications.instance.pendingOpen.value = null;
+    _openNotification(data);
+  }
+
+  Future<void> _openNotifications() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            NotificationsScreen(api: notifications, onOpen: _openNotification),
+      ),
+    );
+    if (mounted) _refreshNotifications();
+  }
+
+  Future<void> _openNotification(Map<String, dynamic> data) async {
+    if (!mounted) return;
+    final target = NotificationTarget.fromData(data);
+    if (target.route == NotificationRoute.inbox) {
+      if (ModalRoute.of(context)?.isCurrent == true) await _openNotifications();
+    } else if (target.route == NotificationRoute.registrations) {
+      Navigator.popUntil(context, (route) => route.isFirst);
+      setState(() => tab = 1);
+      controller.setActive(false);
+    } else {
+      final screen = runnerNotificationDestination(
+        target,
+        user: widget.user,
+        repository: repository,
+        api: widget.activityApi ?? RunnerActivityApi(token: widget.user.token),
+      );
+      if (screen != null) {
+        controller.setActive(false);
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => screen),
+        );
+        if (mounted) {
+          controller.setActive(
+            tab == 0 && (ModalRoute.of(context)?.isCurrent ?? false),
+          );
+        }
+      }
+    }
+    if (mounted) _refreshNotifications();
   }
 
   void _paymentReturn() {
@@ -82,6 +174,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     PaymentCallbacks.pendingReturn.removeListener(_paymentReturn);
     controller.removeListener(_changed);
+    _notificationTimer?.cancel();
+    PushNotifications.instance.removeListener(_pushUpdated);
+    PushNotifications.instance.pendingOpen.removeListener(_notificationOpened);
     _scrollController.dispose();
     controller.dispose();
     super.dispose();
@@ -120,6 +215,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshNotifications();
+      unawaited(PushNotifications.instance.enable());
+    }
     final visible =
         state == AppLifecycleState.resumed &&
         tab == 0 &&
@@ -266,6 +365,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         surfaceTintColor: Colors.transparent,
         title: const BrandLogo(iconSize: 18, fontSize: 20),
         actions: [
+          IconButton(
+            tooltip: 'Thông báo',
+            onPressed: _openNotifications,
+            icon: Badge(
+              isLabelVisible: unreadNotifications > 0,
+              label: Text(
+                unreadNotifications > 99 ? '99+' : '$unreadNotifications',
+              ),
+              child: const Icon(Icons.notifications_outlined),
+            ),
+          ),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 120),
             child: Text(

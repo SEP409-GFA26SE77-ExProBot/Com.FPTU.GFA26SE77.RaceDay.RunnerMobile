@@ -15,10 +15,7 @@ class ApiEndpoints {
       }
     } catch (_) {}
 
-    if (!kIsWeb && Platform.isAndroid) {
-      return 'http://10.0.2.2:5080';
-    }
-    return 'http://localhost:5080';
+    return 'https://api.raceday.site';
   }
 
   // IAM Auth
@@ -31,6 +28,6 @@ class ApiEndpoints {
   static String get changePassword => '$baseUrl/api/v1/iam/auth/change-password';
 
   // Events
-  static String get events => '$baseUrl/api/v1/event';
+  static String get discoverEvents => '$baseUrl/api/v1/event/discover';
   static String eventDetail(String id) => '$baseUrl/api/v1/event/$id';
 }

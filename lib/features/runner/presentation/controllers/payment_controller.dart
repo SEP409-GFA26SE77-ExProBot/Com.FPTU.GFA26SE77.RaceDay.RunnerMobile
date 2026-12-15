@@ -2,10 +2,14 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
+import '../../domain/registration_group.dart';
+import '../../data/registration_groups_api.dart';
 
 class PaymentController extends ChangeNotifier {
   final RunnerRepository repository;
   final String registrationId, userId;
+  final RegistrationGroupsApi? groupsApi;
+  RegistrationGroup? group;
   Registration? registration;
   RunnerPayment? payment;
   bool busy = false, isMock = false, verified = false, _disposed = false;
@@ -14,15 +18,29 @@ class PaymentController extends ChangeNotifier {
     required this.repository,
     required this.registrationId,
     required this.userId,
+    this.groupsApi,
   });
+  bool get orderPending =>
+      registration?.eventCancelled != true &&
+      (group == null
+          ? registration?.status == 'pending_payment'
+          : group!.status == 'pending_payment');
+  bool get settled =>
+      registration?.eventCancelled != true &&
+      (group == null
+          ? ['pending_approval', 'confirmed'].contains(registration?.status)
+          : ['paid', 'partially_refunded'].contains(group!.status) &&
+                group!.members.every((r) => r.status != 'pending_payment'));
   bool get canPay =>
-      !busy &&
-      verified &&
-      registration?.status == 'pending_payment' &&
-      payment?.status == 'pending';
+      !busy && verified && orderPending && payment?.status == 'pending';
   bool get needsReconciliation =>
+      registration?.eventCancelled != true &&
       payment?.status == 'paid' &&
-      ['pending_payment', 'cancelled'].contains(registration?.status);
+      (group == null
+          ? ['pending_payment', 'cancelled'].contains(registration?.status)
+          : group!.members.any(
+              (r) => ['pending_payment', 'cancelled'].contains(r.status),
+            ));
   String get recoveryKey => 'runner_payment_${userId}_$registrationId';
   void _notify() {
     if (!_disposed) notifyListeners();
@@ -38,9 +56,18 @@ class PaymentController extends ChangeNotifier {
     verified = false;
     var syncSucceeded = true;
     registration = await repository.registration(registrationId);
+    if (registration!.groupId != null) {
+      if (groupsApi == null) throw StateError('Thiếu kết nối thanh toán nhóm.');
+      group = await groupsApi!.get(registration!.groupId!);
+    }
     final history =
         (await repository.payments())
-            .where((p) => p.registrationId == registrationId)
+            .where(
+              (p) => group == null
+                  ? p.registrationId == registrationId
+                  : p.purpose == 'registration_group' &&
+                        p.referenceId == group!.id,
+            )
             .toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     payment = (history.where((p) => p.paid).firstOrNull ?? history.firstOrNull)
@@ -60,6 +87,7 @@ class PaymentController extends ChangeNotifier {
         payment = updated.firstOrNull?.withCheckoutData(payment) ?? payment;
       }
       registration = await repository.registration(registrationId);
+      if (group != null) group = await groupsApi!.get(group!.id);
     }
     verified = syncSucceeded;
     if (payment != null) {
@@ -82,12 +110,18 @@ class PaymentController extends ChangeNotifier {
       await _read();
       if (prepareCheckout &&
           verified &&
-          registration?.status == 'pending_payment' &&
+          orderPending &&
           payment?.paid != true &&
           (payment == null ||
               ['cancelled', 'failed', 'expired'].contains(payment!.status) ||
               payment!.qrCode == null)) {
-        payment = await repository.checkout(registrationId);
+        payment = group == null
+            ? await repository.checkout(registrationId)
+            : await groupsApi!.checkout(group!.id, registrationId);
+        if (payment!.paid) {
+          registration = await repository.registration(registrationId);
+          if (group != null) group = await groupsApi!.get(group!.id);
+        }
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(recoveryKey, payment!.id);
       }
@@ -111,9 +145,7 @@ class PaymentController extends ChangeNotifier {
       isMock = await repository.paymentMode() == 'mock';
       if (!isMock) return;
       await _read();
-      if (!verified ||
-          registration?.status != 'pending_payment' ||
-          payment?.status != 'pending') {
+      if (!verified || !orderPending || payment?.status != 'pending') {
         return;
       }
       try {
@@ -142,12 +174,17 @@ class PaymentController extends ChangeNotifier {
       if (payment?.paid == true) {
         error =
             'Thanh toán đã được ghi nhận. Không thể hủy đơn chưa thanh toán.';
-      } else if (verified && registration?.status == 'pending_payment') {
+      } else if (verified && orderPending) {
         if (payment?.status == 'pending' &&
             await repository.paymentMode() == 'mock') {
           await repository.mockCancel(payment!.id);
         }
-        registration = await repository.cancel(registrationId);
+        if (group == null) {
+          registration = await repository.cancel(registrationId);
+        } else {
+          group = await groupsApi!.cancel(group!.id);
+          registration = await repository.registration(registrationId);
+        }
         cancelled = true;
       }
     } catch (e) {
@@ -161,10 +198,21 @@ class PaymentController extends ChangeNotifier {
   }
 
   Future<void> poll() async {
-    if (busy || _disposed || payment?.status != 'pending') return;
+    if (busy ||
+        _disposed ||
+        registration?.eventCancelled == true ||
+        (payment?.status != 'pending' &&
+            !(group != null && !settled && payment?.paid == true))) {
+      return;
+    }
     busy = true;
     try {
-      payment = (await repository.sync(payment!.id)).withCheckoutData(payment);
+      if (payment?.status == 'pending') {
+        payment = (await repository.sync(
+          payment!.id,
+        )).withCheckoutData(payment);
+      }
+      if (group != null) group = await groupsApi!.get(group!.id);
       if (payment!.status != 'pending') {
         registration = await repository.registration(registrationId);
       }

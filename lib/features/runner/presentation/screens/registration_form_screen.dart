@@ -12,6 +12,9 @@ import '../../domain/registration_form_rules.dart';
 import '../../domain/registration_form_values.dart';
 import '../../domain/registration_validation.dart';
 import '../widgets/runner_widgets.dart';
+import '../widgets/event_runner_info.dart';
+import '../widgets/runner_terms_links.dart';
+import '../../data/runner_activity_api.dart';
 import 'payment_screen.dart';
 
 class RegistrationFormScreen extends StatefulWidget {
@@ -20,6 +23,8 @@ class RegistrationFormScreen extends StatefulWidget {
   final UserEntity user;
   final RunnerRepository repository;
   final Registration? existing, resumeRegistration;
+  final Json? groupMember;
+  final int? memberNumber;
   const RegistrationFormScreen({
     super.key,
     required this.race,
@@ -28,6 +33,8 @@ class RegistrationFormScreen extends StatefulWidget {
     required this.repository,
     this.existing,
     this.resumeRegistration,
+    this.groupMember,
+    this.memberNumber,
   });
   @override
   State<RegistrationFormScreen> createState() => _RegistrationFormScreenState();
@@ -79,6 +86,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   RaceDistance? get distance =>
       widget.race.distances.where((d) => d.id == distanceId).firstOrNull;
   bool get resubmitting => widget.existing != null;
+  bool get editingMember => widget.memberNumber != null;
   bool get reviewingPending => pending != null && !resubmitting;
   bool get editingEnabled => !busy && !reviewingPending;
   bool registrationCheckFailed = false;
@@ -90,6 +98,14 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   }
 
   Future<void> _prefill() async {
+    if (editingMember) {
+      _fill(widget.groupMember ?? {});
+      distanceId = widget.distance?.id;
+      liability = true;
+      step = 1;
+      loading = false;
+      return;
+    }
     setState(() {
       loading = true;
       error = null;
@@ -102,7 +118,10 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
         resume = (await widget.repository.registrations())
             .where(
               (r) =>
-                  r.eventId == widget.race.id && r.status == 'pending_payment',
+                  r.eventId == widget.race.id &&
+                  !r.isProxy &&
+                  r.groupId == null &&
+                  r.status == 'pending_payment',
             )
             .firstOrNull;
       }
@@ -188,7 +207,9 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     'paymentTermsAccepted': terms,
   };
 
-  Future<void> _save() => drafts.save(_data());
+  Future<void> _save() async {
+    if (!editingMember) await drafts.save(_data());
+  }
 
   void _restorePending(Registration reg) {
     setState(() {
@@ -304,6 +325,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           .where(
             (r) =>
                 r.eventId == widget.race.id &&
+                !r.isProxy &&
+                r.groupId == null &&
                 r.distanceId == distanceId &&
                 r.status != 'cancelled',
           )
@@ -400,6 +423,30 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
 
   Future<void> _submit() async {
     if (busy || loading || registrationCheckFailed) return;
+    if (editingMember) {
+      if (!_validate(1) || !_validate(2)) return;
+      setState(() {
+        busy = true;
+        error = null;
+      });
+      try {
+        if (certBytes != null) {
+          final uploaded = await widget.repository.upload(
+            certName!,
+            certBytes!,
+          );
+          certUrl = uploaded['fileUrl'] as String;
+          certName = uploaded['fileName'] as String? ?? certName;
+          certBytes = null;
+        }
+        if (mounted) Navigator.pop(context, _data());
+      } catch (e) {
+        if (mounted) setState(() => error = e.toString());
+      } finally {
+        if (mounted) setState(() => busy = false);
+      }
+      return;
+    }
     if (reviewingPending) {
       await _continuePayment();
       return;
@@ -670,6 +717,10 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           RunnerPanel(
             title: 'Thông tin bổ sung',
             children: [
+              RaceKitLink(
+                eventId: widget.race.id,
+                api: RunnerActivityApi(token: widget.user.token),
+              ),
               _dropdown(
                 'shirtSize',
                 'Size áo (tùy chọn)',
@@ -678,7 +729,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                 (v) => shirtSize = v,
                 allowEmpty: true,
               ),
-              _field('bibName'),
+              if (!editingMember) _field('bibName'),
             ],
           ),
         ],
@@ -754,27 +805,29 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
               ),
             ],
           ),
-          RunnerPanel(
-            title: 'Điều khoản trách nhiệm',
-            children: [
-              CheckboxListTile(
-                key: const Key('liability'),
-                contentPadding: EdgeInsets.zero,
-                value: liability,
-                controlAffinity: ListTileControlAffinity.leading,
-                onChanged: !editingEnabled
-                    ? null
-                    : (v) => setState(() {
-                        liability = v ?? false;
-                        errors.remove('liabilityAccepted');
-                      }),
-                title: const Text(
-                  'Tôi chấp nhận điều khoản trách nhiệm, hiểu rủi ro khi tham gia giải chạy và xác nhận đủ sức khỏe để thi đấu. *',
+          if (!editingMember)
+            RunnerPanel(
+              title: 'Điều khoản trách nhiệm',
+              children: [
+                const RunnerTermsLinks(),
+                CheckboxListTile(
+                  key: const Key('liability'),
+                  contentPadding: EdgeInsets.zero,
+                  value: liability,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  onChanged: !editingEnabled
+                      ? null
+                      : (v) => setState(() {
+                          liability = v ?? false;
+                          errors.remove('liabilityAccepted');
+                        }),
+                  title: const Text(
+                    'Tôi chấp nhận điều khoản trách nhiệm, hiểu rủi ro khi tham gia giải chạy và xác nhận đủ sức khỏe để thi đấu. *',
+                  ),
                 ),
-              ),
-              _error('liabilityAccepted'),
-            ],
-          ),
+                _error('liabilityAccepted'),
+              ],
+            ),
         ],
       );
     }
@@ -784,6 +837,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
         RunnerPanel(
           title: 'Phương thức thanh toán',
           children: [
+            const RunnerTermsLinks(),
             const ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.qr_code_2),
@@ -854,7 +908,11 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(
         title: Text(
-          resubmitting ? 'Chỉnh sửa & nộp lại' : 'Đăng ký tham gia giải',
+          editingMember
+              ? 'Người ${widget.memberNumber} · ${widget.distance?.name ?? ""}'
+              : resubmitting
+              ? 'Chỉnh sửa & nộp lại'
+              : 'Đăng ký tham gia giải',
         ),
       ),
       bottomNavigationBar: loading
@@ -900,7 +958,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                     ),
                   Row(
                     children: [
-                      if (step > (resubmitting ? 1 : 0)) ...[
+                      if (step > (resubmitting || editingMember ? 1 : 0)) ...[
                         OutlinedButton(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.textSecondary,
@@ -929,7 +987,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                               ? null
                               : reviewingPending
                               ? _continuePayment
-                              : step < (resubmitting ? 2 : 3)
+                              : step < (resubmitting || editingMember ? 2 : 3)
                               ? _next
                               : _submit,
                           child: Text(
@@ -937,8 +995,10 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                                 ? 'Đang xử lý…'
                                 : reviewingPending
                                 ? 'Tiếp tục thanh toán'
-                                : step < (resubmitting ? 2 : 3)
+                                : step < (resubmitting || editingMember ? 2 : 3)
                                 ? 'Tiếp tục'
+                                : editingMember
+                                ? 'Lưu thông tin người này'
                                 : resubmitting
                                 ? 'Nộp lại hồ sơ'
                                 : 'Thanh toán',
@@ -981,7 +1041,9 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                             if (!resubmitting) ...[
                               const SizedBox(height: 6),
                               Text(
-                                'Bước ${step + 1}/${steps.length} · ${steps[step]}',
+                                editingMember
+                                    ? 'Bước $step/2 · ${steps[step]}'
+                                    : 'Bước ${step + 1}/${steps.length} · ${steps[step]}',
                                 style: const TextStyle(
                                   color: Color(0xFFDCE5F2),
                                 ),
@@ -989,7 +1051,11 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                               const SizedBox(height: 10),
                               Row(
                                 children: [
-                                  for (var i = 0; i < steps.length; i++)
+                                  for (
+                                    var i = editingMember ? 1 : 0;
+                                    i < (editingMember ? 3 : steps.length);
+                                    i++
+                                  )
                                     Expanded(
                                       child: Container(
                                         margin: EdgeInsets.only(

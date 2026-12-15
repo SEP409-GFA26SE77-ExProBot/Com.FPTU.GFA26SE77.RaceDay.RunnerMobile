@@ -21,6 +21,10 @@ RaceDetail raceDetailFromJson(Json j, {DateTime? utcNow}) {
     opensAt: date('registrationOpensAtUtc'),
     closesAt: date('registrationClosesAtUtc'),
     packageExpiresAt: date('packageExpiresAtUtc'),
+    rules: Map<String, dynamic>.from(j['rules'] as Map? ?? {}),
+    prizes: (j['prizes'] as List? ?? [])
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList(),
     distances: (j['distances'] as List? ?? []).map((raw) {
       final d = Map<String, dynamic>.from(raw);
       // Current API uses basePrice; older servers returned price.
@@ -61,6 +65,8 @@ RunnerPayment paymentFromJson(Json j) => RunnerPayment(
   id: j['id'] as String,
   status: j['status'] as String,
   registrationId: j['registrationId'] as String?,
+  referenceId: j['referenceId'] as String?,
+  purpose: j['purpose'] as String?,
   checkoutUrl: j['checkoutUrl'] as String?,
   amount: (j['amount'] as num).toDouble(),
   currency: j['currency'] as String? ?? 'VND',

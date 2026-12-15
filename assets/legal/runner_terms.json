@@ -1,0 +1,732 @@
+{
+  "terms": {
+    "title": "Điều khoản sử dụng dành cho vận động viên — RaceDay",
+    "version": "1.5",
+    "updatedLabel": "06/12/2026",
+    "source": "src/app/(main)/(user)/terms/page.tsx",
+    "sections": [
+      {
+        "title": "1. Giới thiệu và chấp thuận",
+        "blocks": [
+          {
+            "text": "RaceDay là nền tảng hỗ trợ vận động viên (VĐV) tìm kiếm và đăng ký các giải chạy do Ban tổ chức (BTC) độc lập tổ chức; quản lý thanh toán, BIB, check-in, dữ liệu checkpoint, kết quả và tìm kiếm ảnh sự kiện. RaceDay cung cấp công cụ công nghệ, không mặc nhiên là BTC hoặc đơn vị y tế, cứu hộ.",
+            "bullet": false
+          },
+          {
+            "text": "Khi tạo tài khoản hoặc xác nhận đăng ký một giải, VĐV cần đọc và chấp thuận điều khoản này cùng điều lệ, chính sách và thông báo riêng của giải. Nếu không đồng ý, VĐV không nên tiếp tục đăng ký. Việc chấp thuận phải được ghi nhận bằng thao tác xác nhận rõ ràng trên hệ thống.",
+            "bullet": false
+          },
+          {
+            "text": "Điều khoản này đi kèm hai văn bản chi tiết: Điều khoản mua vé và hoàn tiền và Điều khoản hình ảnh . Khi có nội dung khác nhau về vé, thanh toán, hoàn tiền hoặc hình ảnh, văn bản chi tiết được ưu tiên áp dụng.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "2. Tài khoản và thông tin cá nhân",
+        "blocks": [
+          {
+            "text": "VĐV phải cung cấp thông tin chính xác, đầy đủ và cập nhật khi đăng ký; bảo mật thông tin đăng nhập và thông báo khi phát hiện truy cập trái phép. Không được sử dụng danh tính người khác hoặc tạo hồ sơ gian lận.",
+            "bullet": false
+          },
+          {
+            "text": "Người chưa thành niên chỉ tham gia khi đáp ứng điều kiện độ tuổi của giải và các yêu cầu đồng ý hoặc đại diện hợp pháp tương ứng; RaceDay không mặc nhiên cho phép mọi độ tuổi tham gia mọi cự ly.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "3. Điều kiện sức khỏe và an toàn",
+        "blocks": [
+          {
+            "text": "VĐV có trách nhiệm tìm hiểu yêu cầu sức khỏe, độ tuổi, cự ly, địa hình, thời tiết, thời gian giới hạn và các rủi ro của môn chạy bộ. Nếu có lo ngại về sức khỏe, VĐV nên tham khảo ý kiến chuyên môn trước khi đăng ký hoặc thi đấu.",
+            "bullet": false
+          },
+          {
+            "text": "VĐV phải khai báo trung thực thông tin sức khỏe bắt buộc theo biểu mẫu của giải, tuân thủ hướng dẫn an toàn, chỉ dẫn của nhân sự có thẩm quyền và chủ động dừng thi đấu khi có dấu hiệu nguy hiểm. Việc hệ thống tiếp nhận hồ sơ không phải là giấy chứng nhận đủ sức khỏe.",
+            "bullet": false
+          },
+          {
+            "text": "Trong trường hợp khẩn cấp, VĐV cần liên hệ trực tiếp nhân viên hiện trường hoặc dịch vụ cấp cứu khi có thể. Chức năng SOS trên RaceDay chỉ hỗ trợ chuyển cảnh báo và có thể chậm hoặc gián đoạn do thiết bị, kết nối hay hệ thống.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "4. Đăng ký giải và lựa chọn cự ly",
+        "blocks": [
+          {
+            "text": "VĐV cần kiểm tra tên giải, thời gian, địa điểm, cự ly, mức phí, quyền lợi, giới hạn số lượng, điều kiện tham gia và điều lệ trước khi xác nhận. Mỗi hồ sơ đăng ký gắn với cự ly được chọn và thông tin định danh theo quy trình RaceDay.",
+            "bullet": false
+          },
+          {
+            "text": "Việc gửi biểu mẫu không tự động đồng nghĩa đăng ký đã được thanh toán hoặc bảo đảm suất tham gia. Số chỗ phụ thuộc giới hạn sức chứa và trạng thái xác nhận trên hệ thống.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "5. Thanh toán qua cổng thanh toán",
+        "blocks": [
+          {
+            "text": "RaceDay sử dụng cổng thanh toán trực tuyến cho các khoản thanh toán đăng ký có thu phí. VĐV phải kiểm tra số tiền, nội dung giao dịch và thông tin đơn đăng ký trước khi thanh toán.",
+            "bullet": false
+          },
+          {
+            "text": "Đăng ký trả phí chỉ được xác nhận thanh toán sau khi backend RaceDay xác minh giao dịch qua cổng thanh toán bằng cơ chế xác thực phía máy chủ, bao gồm thông báo giao dịch/webhook hợp lệ. Màn hình chuyển hướng hoặc ảnh chụp giao dịch không phải bằng chứng duy nhất để xác nhận thanh toán.",
+            "bullet": false
+          },
+          {
+            "text": "Nếu đã bị trừ tiền nhưng trạng thái chưa cập nhật, VĐV cần giữ mã giao dịch và gửi yêu cầu hỗ trợ; không tự ý thanh toán lặp khi chưa kiểm tra trạng thái. Các giao dịch bất thường được đối soát theo dữ liệu thực tế.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "6. Hủy đăng ký, đổi cự ly, chuyển nhượng và hoàn tiền",
+        "blocks": [
+          {
+            "text": "RaceDay chỉ hoàn tiền trong hai trường hợp: VĐV bị thu tiền sai do lỗi hệ thống (chẳng hạn bị trừ tiền nhiều lần cho cùng một đơn, bị trừ dư, hoặc đã thanh toán nhưng hệ thống không thể xác nhận đăng ký), hoặc giải bị BTC hủy. Mọi lý do khác đều bị từ chối hoàn tiền.",
+            "bullet": false
+          },
+          {
+            "text": "Lý do cá nhân, chọn nhầm cự ly, không đủ điều kiện tham gia, DNS, DNF, DQ, vi phạm điều lệ, thời tiết, cũng như việc giải bị thay đổi hoặc hoãn đều không được hoàn tiền. Danh sách đầy đủ, cách gửi yêu cầu và cách xét duyệt nằm trong Điều khoản mua vé và hoàn tiền .",
+            "bullet": false
+          },
+          {
+            "text": "Đổi cự ly hoặc chuyển nhượng chỉ được phép nếu điều lệ giải và hệ thống hỗ trợ, được BTC phê duyệt và hoàn tất ít nhất 07 ngày trước ngày thi đấu. Đổi cự ly hoặc chuyển nhượng không làm phát sinh quyền hoàn tiền. Giao dịch chuyển nhượng ngoài quy trình RaceDay không được công nhận.",
+            "bullet": false
+          },
+          {
+            "text": "Yêu cầu hoàn tiền được phân biệt với trạng thái đang xử lý và hoàn tiền đã hoàn tất; việc gửi yêu cầu không có nghĩa tiền đã được chuyển trả.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "7. BIB, mã QR và nhận vật phẩm",
+        "blocks": [
+          {
+            "text": "Sau khi thanh toán được xác minh, hệ thống có thể cấp BIB theo định dạng được RaceDay tạo tự động và mã QR xác nhận. VĐV không được tự ý sửa, làm giả, nhân bản hoặc sử dụng BIB của người khác.",
+            "bullet": false
+          },
+          {
+            "text": "VĐV phải bảo quản BIB và QR, thực hiện check-in theo hướng dẫn của BTC và cung cấp thông tin xác minh phù hợp khi nhận BIB hoặc vật phẩm. Khi mất hoặc sai BIB, cần yêu cầu hỗ trợ theo quy trình của giải; không tự ý sử dụng mã thay thế.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "8. Chip RFID, checkpoint và thời gian thi đấu",
+        "blocks": [
+          {
+            "text": "Tùy cấu hình giải, chip/thẻ RFID được gắn với BIB và các đầu đọc tại checkpoint ghi nhận lượt đi qua, thời gian và dữ liệu hỗ trợ kết quả. VĐV phải đeo và bảo quản BIB/chip đúng hướng dẫn, không tráo chip hoặc cố ý gây nhiễu, giả mạo lượt quét.",
+            "bullet": false
+          },
+          {
+            "text": "Dữ liệu RFID có thể thiếu, trùng, trễ hoặc sai do vị trí đeo, thiết bị, sóng hoặc kết nối. Khi có bất thường, BTC có thể đối chiếu với dữ liệu checkpoint, nhật ký và chứng cứ hợp lệ khác trước khi công bố kết quả chính thức. Một lượt đọc RFID đơn lẻ không mặc nhiên quyết định mọi tranh chấp.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "9. Quy tắc thi đấu và kết quả",
+        "blocks": [
+          {
+            "text": "VĐV phải tuân thủ tuyến đường, checkpoint, cut-off time và quy tắc thi đấu do BTC công bố; không gian lận, đi tắt, nhờ người khác chạy thay hoặc can thiệp dữ liệu.",
+            "bullet": false
+          },
+          {
+            "text": "Kết quả hiển thị trong thời gian diễn ra giải có thể là tạm thời. Kết quả chính thức, xếp hạng và các trạng thái DNS (không xuất phát), DNF (không hoàn thành), DQ (bị loại) do người có thẩm quyền xác nhận theo điều lệ và dữ liệu kiểm chứng.",
+            "bullet": false
+          },
+          {
+            "text": "RaceDay có thể cung cấp chứng nhận hoàn thành dạng số dựa trên kết quả đã được xác nhận; chứng nhận có thể được điều chỉnh khi kết quả chính thức thay đổi.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "10. Hình ảnh sự kiện và tìm ảnh theo BIB",
+        "blocks": [
+          {
+            "text": "Ảnh do Photographer hoặc người được phân công tải lên có thể được xử lý bằng OCR/AI để gợi ý BIB xuất hiện trong ảnh, giúp VĐV tìm kiếm hình ảnh của mình. Công nghệ nhận diện có thể bỏ sót hoặc gắn sai BIB; kết quả không phải xác nhận chắc chắn danh tính.",
+            "bullet": false
+          },
+          {
+            "text": "VĐV có thể yêu cầu kiểm tra, chỉnh sửa liên kết BIB–ảnh hoặc báo cáo hình ảnh không phù hợp theo quy trình công bố. Việc dùng ảnh cho mục đích quảng bá riêng cần có cơ sở pháp lý và sự đồng ý phù hợp, không được suy ra chỉ từ việc VĐV đăng ký giải.",
+            "bullet": false
+          },
+          {
+            "text": "Quyền xem, tải, sử dụng ảnh và yêu cầu gỡ ảnh được quy định chi tiết trong Điều khoản hình ảnh .",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "11. Dữ liệu cá nhân và quyền riêng tư",
+        "blocks": [
+          {
+            "text": "RaceDay có thể xử lý dữ liệu tài khoản, thông tin đăng ký, giao dịch, BIB/QR, RFID checkpoint, kết quả, ảnh và dữ liệu cần thiết cho an toàn, hỗ trợ hoặc khiếu nại. Dữ liệu y tế và vị trí, nếu được thu thập, cần có mục đích rõ ràng và biện pháp bảo vệ phù hợp.",
+            "bullet": false
+          },
+          {
+            "text": "Dữ liệu chỉ được chia sẻ với BTC, nhân sự được phân quyền, cổng thanh toán hoặc nhà cung cấp kỹ thuật trong phạm vi cần thiết và theo chính sách quyền riêng tư áp dụng. VĐV có thể gửi yêu cầu về quyền dữ liệu cá nhân theo quy trình được công bố; phạm vi xử lý phụ thuộc nghĩa vụ lưu giữ hợp pháp.",
+            "bullet": false
+          },
+          {
+            "text": "Thông tin về thời hạn lưu trữ, đầu mối liên hệ, quyền và cơ chế rút lại đồng ý cần được hoàn thiện trong chính sách quyền riêng tư trước khi vận hành thực tế.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "12. Hành vi bị nghiêm cấm",
+        "blocks": [
+          {
+            "text": "Không giả mạo tài khoản, thanh toán, BIB, QR, chip RFID, dữ liệu checkpoint hoặc kết quả; không truy cập trái phép tài khoản và hệ thống; không khai thác, phát tán dữ liệu người khác; không quấy rối, gian lận hoặc lạm dụng SOS.",
+            "bullet": false
+          },
+          {
+            "text": "RaceDay có thể xác minh, cảnh báo, hạn chế chức năng hoặc tạm khóa tài khoản theo mức độ vi phạm và quy trình công bố. Việc xử lý tài khoản không tự động xóa bỏ nghĩa vụ thanh toán hoặc quyền khiếu nại hợp lệ.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "13. Khiếu nại và hỗ trợ",
+        "blocks": [
+          {
+            "text": "VĐV có thể khiếu nại về đăng ký, giao dịch, BIB, check-in, checkpoint, kết quả hoặc hình ảnh, kèm mã đăng ký và bằng chứng phù hợp. Theo chính sách dự án hiện tại, khiếu nại liên quan đến giải phải gửi trong vòng 30 ngày kể từ ngày giải kết thúc; thời điểm chốt chính xác cần được công bố.",
+            "bullet": false
+          },
+          {
+            "text": "RaceDay có thể tiếp nhận và chuyển các vấn đề thuộc trách nhiệm BTC để xác minh. Quyết định kết quả thi đấu thuộc người có thẩm quyền của giải; các vấn đề giao dịch cần đối chiếu dữ liệu thanh toán thực tế.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "14. Thay đổi, hoãn hoặc hủy giải",
+        "blocks": [
+          {
+            "text": "BTC chịu trách nhiệm công bố thay đổi quan trọng về thời gian, địa điểm, cự ly, quyền lợi, điều lệ hoặc quyết định hoãn/hủy giải. RaceDay hỗ trợ cập nhật trạng thái và thông báo qua kênh khả dụng.",
+            "bullet": false
+          },
+          {
+            "text": "Khi giải bị BTC hủy, VĐV có đơn đã thanh toán được hoàn toàn bộ số tiền đã thanh toán cho đơn đó mà không cần gửi yêu cầu. Khi giải bị thay đổi hoặc hoãn, VĐV không được hoàn tiền; với giải bị hoãn, vé tiếp tục có hiệu lực cho ngày thi đấu mới. VĐV bị ảnh hưởng được thông báo các bước tiếp theo và có thể gửi khiếu nại về BTC theo Mục 13.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "15. Giới hạn trách nhiệm và giải quyết tranh chấp",
+        "blocks": [
+          {
+            "text": "RaceDay là nền tảng công nghệ, không bảo đảm mọi dữ liệu thiết bị, RFID, GPS, AI, mạng hoặc thông báo luôn chính xác và liên tục. BTC chịu trách nhiệm đối với các hoạt động tổ chức và an toàn thực tế trong phạm vi của mình. Các quy định này không loại trừ trách nhiệm bắt buộc theo pháp luật.",
+            "bullet": false
+          },
+          {
+            "text": "Các bên ưu tiên xử lý vấn đề thông qua quy trình hỗ trợ và khiếu nại công bố; nếu không đạt được giải pháp, tranh chấp được giải quyết theo pháp luật có liên quan.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "16. Cập nhật điều khoản và hiệu lực",
+        "blocks": [
+          {
+            "text": "RaceDay có thể cập nhật điều khoản khi tính năng hoặc chính sách thay đổi, đồng thời công bố phiên bản và thời điểm áp dụng. Thay đổi quan trọng ảnh hưởng quyền lợi VĐV cần được thông báo và yêu cầu xác nhận lại khi phù hợp.",
+            "bullet": false
+          },
+          {
+            "text": "Tài liệu này là bản dự thảo dành cho đồ án tốt nghiệp, chưa phải văn bản pháp lý hoàn chỉnh. Chủ thể vận hành, thông tin liên hệ chính thức, lưu giữ dữ liệu và thủ tục chấp thuận cần được xác nhận trước khi sử dụng thương mại.",
+            "bullet": false
+          },
+          {
+            "text": "Nguồn tham khảo: Điều khoản sử dụng iRace.vn (tham khảo cấu trúc); RaceDay — Điều khoản sử dụng phiên bản 1.4 (23/10/2026). Phiên bản 1.5 (06/12/2026) cập nhật chính sách hoàn tiền: chỉ hoàn tiền khi lỗi hệ thống hoặc giải bị hủy. Nội dung đã được biên soạn riêng cho chức năng dành cho VĐV của RaceDay.",
+            "bullet": false
+          }
+        ]
+      }
+    ]
+  },
+  "ticket": {
+    "title": "Điều khoản mua vé và hoàn tiền — RaceDay",
+    "version": "1.0",
+    "updatedLabel": "06/12/2026",
+    "source": "src/app/(main)/(user)/terms/ticket/page.tsx",
+    "sections": [
+      {
+        "title": "1. Phạm vi và chấp thuận",
+        "blocks": [
+          {
+            "text": "Điều khoản này áp dụng khi vận động viên (VĐV) mua vé, tức là tạo và thanh toán một đơn đăng ký tham gia một cự ly của giải chạy trên RaceDay. Điều khoản này bổ sung cho Điều khoản sử dụng chung của RaceDay và điều lệ riêng của từng giải.",
+            "bullet": false
+          },
+          {
+            "text": "Khi đánh dấu xác nhận và tiến hành thanh toán, VĐV xác nhận đã đọc và đồng ý với điều khoản này, đặc biệt là chính sách hoàn tiền tại Mục 6 đến Mục 10. Chính sách hoàn tiền thuộc cấp nền tảng RaceDay; điều lệ riêng của giải không được đưa ra quy định trái với chính sách này.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "2. Thông tin vé và điều kiện đăng ký",
+        "blocks": [
+          {
+            "text": "Trước khi mua vé, VĐV phải tự kiểm tra tên giải, ngày giờ, địa điểm, cự ly, mức phí, quyền lợi đi kèm, điều kiện tham gia và điều lệ giải. Vì vé không được hoàn tiền vì lý do cá nhân, VĐV cần chắc chắn về lựa chọn của mình trước khi thanh toán.",
+            "bullet": false
+          },
+          {
+            "text": "Mỗi đơn đăng ký gắn với một VĐV, một giải và một cự ly cụ thể.",
+            "bullet": true
+          },
+          {
+            "text": "Mỗi cự ly có thể có điều kiện riêng về độ tuổi, sức khỏe và các yêu cầu khác. Đủ điều kiện ở một cự ly không có nghĩa là đủ điều kiện ở cự ly khác hoặc ở giải khác.",
+            "bullet": true
+          },
+          {
+            "text": "VĐV phải khai báo trung thực thông tin cá nhân và thông tin y tế bắt buộc. Hệ thống kiểm tra điều kiện dựa trên thông tin khai báo; kết quả kiểm tra không phải là chứng nhận sức khỏe.",
+            "bullet": true
+          },
+          {
+            "text": "Chỉ được mua vé khi giải đang mở đăng ký và cự ly còn chỗ. Cổng đăng ký đóng trước ngày thi đấu từ 1 đến 2 ngày theo cấu hình của giải.",
+            "bullet": true
+          }
+        ]
+      },
+      {
+        "title": "3. Giữ chỗ và thanh toán",
+        "blocks": [
+          {
+            "text": "Sau khi gửi biểu mẫu, hệ thống giữ chỗ cho đơn đăng ký trong thời hạn hiển thị trên trang thanh toán. VĐV cần hoàn tất thanh toán qua cổng thanh toán trong thời hạn này; hết thời hạn mà chưa thanh toán thì đơn tự hết hiệu lực và chỗ được trả lại cho người khác.",
+            "bullet": false
+          },
+          {
+            "text": "VĐV phải kiểm tra số tiền và nội dung giao dịch trước khi thanh toán.",
+            "bullet": true
+          },
+          {
+            "text": "Thanh toán chỉ được coi là thành công khi máy chủ RaceDay xác minh giao dịch với cổng thanh toán. Màn hình chuyển hướng, ảnh chụp màn hình hoặc thông báo từ trình duyệt không phải là bằng chứng thanh toán thành công.",
+            "bullet": true
+          },
+          {
+            "text": "Nếu đã bị trừ tiền nhưng trạng thái chưa cập nhật, VĐV không nên thanh toán lại ngay. Hãy giữ mã giao dịch, kiểm tra trang Lịch sử thanh toán và gửi yêu cầu theo Mục 9 nếu trạng thái vẫn sai.",
+            "bullet": true
+          }
+        ]
+      },
+      {
+        "title": "4. Xác nhận đăng ký, BIB và mã QR",
+        "blocks": [
+          {
+            "text": "Trạng thái đăng ký và trạng thái thanh toán được quản lý riêng. Đơn đăng ký có thu phí chỉ được xác nhận sau khi thanh toán được xác minh và, nếu giải yêu cầu, sau khi Ban tổ chức (BTC) duyệt hồ sơ. Nếu hồ sơ bị yêu cầu chỉnh sửa, VĐV sửa và nộp lại mà không phải thanh toán lại.",
+            "bullet": false
+          },
+          {
+            "text": "VĐV có đăng ký hợp lệ được cấp BIB và mã QR. Mỗi đăng ký chỉ có một BIB đang hoạt động tại một thời điểm. VĐV phải bảo quản BIB và mã QR, không tự sửa, sao chép hoặc cho người khác sử dụng. Mất BIB hoặc mã QR không phải là lý do hoàn tiền; VĐV liên hệ nhân sự của giải để được xác minh danh tính và cấp lại theo quy trình.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "5. Đổi cự ly và chuyển nhượng",
+        "blocks": [
+          {
+            "text": "Đổi cự ly hoặc chuyển nhượng vé cho người khác chỉ được thực hiện khi điều lệ giải và chính sách RaceDay cho phép, được BTC phê duyệt, và hoàn tất trên RaceDay ít nhất 07 ngày trước ngày thi đấu.",
+            "bullet": false
+          },
+          {
+            "text": "Đổi cự ly hoặc chuyển nhượng không làm phát sinh quyền hoàn tiền. Nếu đổi sang cự ly có mức phí thấp hơn, phần chênh lệch không được hoàn lại.",
+            "bullet": true
+          },
+          {
+            "text": "Chuyển nhượng hoặc đổi cự ly thỏa thuận ngoài RaceDay mà không được BTC cập nhật trên hệ thống sẽ không được công nhận. RaceDay không xử lý hoàn tiền, khiếu nại kết quả hay khiếu nại hình ảnh phát sinh từ thay đổi chưa được cập nhật này.",
+            "bullet": true
+          }
+        ]
+      },
+      {
+        "title": "6. Nguyên tắc hoàn tiền: lỗi hệ thống hoặc giải bị hủy",
+        "blocks": [
+          {
+            "text": "Vé đã thanh toán trên RaceDay chỉ được hoàn tiền trong hai trường hợp: VĐV bị thu tiền sai do lỗi hệ thống, hoặc giải bị BTC hủy (Mục 8). Mọi lý do khác đều bị từ chối hoàn tiền.",
+            "bullet": false
+          },
+          {
+            "text": "“Lỗi hệ thống” là lỗi phát sinh từ nền tảng RaceDay hoặc từ quá trình xử lý thanh toán giữa RaceDay và cổng thanh toán, được xác minh bằng dữ liệu giao dịch và nhật ký hệ thống. Các trường hợp được xem là lỗi hệ thống gồm:",
+            "bullet": false
+          },
+          {
+            "text": "VĐV bị trừ tiền nhiều lần cho cùng một đơn đăng ký. Chỉ khoản thu trùng được hoàn; đơn đăng ký vẫn giữ nguyên.",
+            "bullet": true
+          },
+          {
+            "text": "VĐV bị trừ số tiền lớn hơn số tiền phải thanh toán của đơn. Chỉ phần thu dư được hoàn; đơn đăng ký vẫn giữ nguyên.",
+            "bullet": true
+          },
+          {
+            "text": "Cổng thanh toán ghi nhận thanh toán thành công nhưng hệ thống không thể xác nhận đơn đăng ký, chẳng hạn khoản tiền được ghi nhận sau khi đơn đã hết thời hạn giữ chỗ, hoặc cự ly đã hết chỗ tại thời điểm hệ thống xử lý khoản tiền.",
+            "bullet": true
+          },
+          {
+            "text": "Lỗi của RaceDay làm đơn đăng ký đã thanh toán bị hủy, mất, hoặc không thể cấp BIB, và lỗi đó không được khắc phục trước ngày thi đấu.",
+            "bullet": true
+          }
+        ]
+      },
+      {
+        "title": "7. Các trường hợp không được hoàn tiền",
+        "blocks": [
+          {
+            "text": "Ngoài các trường hợp tại Mục 6, yêu cầu hoàn tiền bị từ chối, bao gồm nhưng không giới hạn:",
+            "bullet": false
+          },
+          {
+            "text": "Lý do cá nhân: bận việc, đổi ý, ốm đau, chấn thương, mang thai, đi công tác, không sắp xếp được việc di chuyển hoặc lưu trú.",
+            "bullet": true
+          },
+          {
+            "text": "Chọn nhầm giải, nhầm cự ly hoặc nhập sai thông tin khi đăng ký.",
+            "bullet": true
+          },
+          {
+            "text": "Không đủ điều kiện tham gia hoặc bị BTC từ chối hồ sơ do khai báo sai, thiếu hoặc không trung thực.",
+            "bullet": true
+          },
+          {
+            "text": "Không xuất phát (DNS), không hoàn thành (DNF), bị loại (DQ) hoặc bị dừng thi đấu do không đạt cut-off time.",
+            "bullet": true
+          },
+          {
+            "text": "Bị hủy đăng ký hoặc khóa tài khoản do vi phạm điều lệ giải hay điều khoản của RaceDay.",
+            "bullet": true
+          },
+          {
+            "text": "Thời tiết xấu, thiên tai, dịch bệnh hoặc yêu cầu của cơ quan có thẩm quyền.",
+            "bullet": true
+          },
+          {
+            "text": "Giải bị thay đổi hoặc hoãn sang ngày khác, theo Mục 8.",
+            "bullet": true
+          },
+          {
+            "text": "Đổi cự ly sang mức phí thấp hơn hoặc chuyển nhượng vé, theo Mục 5.",
+            "bullet": true
+          },
+          {
+            "text": "Mất BIB, mã QR, vật phẩm, hoặc không đến nhận vật phẩm đúng thời gian.",
+            "bullet": true
+          },
+          {
+            "text": "Sự cố do thiết bị, mạng, tài khoản ngân hàng hoặc thao tác của chính VĐV, trừ khi sự cố đó dẫn đến một trường hợp tại Mục 6.",
+            "bullet": true
+          }
+        ]
+      },
+      {
+        "title": "8. Giải bị thay đổi, hoãn hoặc hủy",
+        "blocks": [
+          {
+            "text": "Quyết định thay đổi, hoãn hoặc hủy giải thuộc thẩm quyền của BTC. Khi có quyết định, RaceDay cập nhật trạng thái giải và đơn đăng ký, ghi nhận lý do và gửi thông báo đến VĐV bị ảnh hưởng cùng các bước tiếp theo.",
+            "bullet": false
+          },
+          {
+            "text": "Giải bị hủy: VĐV có đơn đăng ký đã thanh toán thành công được hoàn toàn bộ số tiền đã thanh toán cho đơn đó. Hệ thống tự tạo yêu cầu hoàn tiền cho từng đơn, VĐV không cần gửi yêu cầu. Đơn đăng ký và BIB liên quan bị hủy.",
+            "bullet": true
+          },
+          {
+            "text": "Giải bị hoãn: vé tiếp tục có hiệu lực cho ngày thi đấu mới và không được hoàn tiền, kể cả khi VĐV không tham gia được vào ngày mới.",
+            "bullet": true
+          },
+          {
+            "text": "Giải thay đổi thông tin như địa điểm, giờ xuất phát, cung đường hoặc quyền lợi: không được hoàn tiền.",
+            "bullet": true
+          },
+          {
+            "text": "VĐV có thể gửi khiếu nại về BTC theo Mục 12.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "9. Cách gửi yêu cầu hoàn tiền",
+        "blocks": [
+          {
+            "text": "VĐV gửi yêu cầu từ trang Lịch sử thanh toán , chọn giao dịch liên quan và bấm yêu cầu hoàn tiền. Yêu cầu cần có:",
+            "bullet": false
+          },
+          {
+            "text": "Mô tả lỗi cụ thể, tối thiểu 20 ký tự.",
+            "bullet": true
+          },
+          {
+            "text": "Bằng chứng nếu có, tối đa 3 tệp, ví dụ ảnh sao kê ngân hàng thể hiện các lần bị trừ tiền.",
+            "bullet": true
+          },
+          {
+            "text": "Yêu cầu phải được gửi chậm nhất 30 ngày sau ngày giải kết thúc. VĐV không cần gửi yêu cầu khi giải bị hủy (Mục 8); trường hợp thanh toán được ghi nhận sau khi đơn hết hạn giữ chỗ (Mục 6, trường hợp 3) cũng có thể được hệ thống tự tạo yêu cầu hoàn tiền.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "10. Xét duyệt, số tiền và trạng thái hoàn tiền",
+        "blocks": [
+          {
+            "text": "Yêu cầu được xem xét trong tối đa 07 ngày làm việc bởi người có thẩm quyền tài chính của RaceDay. Staff, Coordinator và Photographer không có quyền duyệt hoàn tiền.",
+            "bullet": true
+          },
+          {
+            "text": "RaceDay đối chiếu yêu cầu với giao dịch gốc, dữ liệu cổng thanh toán và nhật ký hệ thống. Yêu cầu không chứng minh được lỗi hệ thống sẽ bị từ chối kèm lý do.",
+            "bullet": true
+          },
+          {
+            "text": "Số tiền hoàn không vượt quá số tiền VĐV đã thanh toán thành công cho giao dịch gốc. Với trường hợp thu trùng hoặc thu dư, chỉ hoàn phần thu sai.",
+            "bullet": true
+          },
+          {
+            "text": "Với các trường hợp đơn không thể được xác nhận hoặc bị mất do lỗi hệ thống, và với giải bị hủy, khi yêu cầu hoàn tiền được duyệt, đơn đăng ký và BIB liên quan bị hủy vĩnh viễn.",
+            "bullet": true
+          },
+          {
+            "text": "Trạng thái yêu cầu được hiển thị riêng: đang chờ xét, đã duyệt, đã hoàn tiền, bị từ chối. Yêu cầu đã được tạo hoặc đã được duyệt chưa có nghĩa là tiền đã được chuyển trả.",
+            "bullet": true
+          }
+        ]
+      },
+      {
+        "title": "11. Thanh toán mô phỏng trong giai đoạn đồ án",
+        "blocks": [
+          {
+            "text": "Trong phiên bản phục vụ đồ án, thanh toán, hoàn tiền và chi trả cho BTC có thể chỉ được mô phỏng. Giao dịch mô phỏng không phải là tiền thật được chuyển, nhận, giữ hoặc hoàn trả, và không phải là cam kết rằng RaceDay đang giữ tiền để hoàn cho VĐV.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "12. Khiếu nại về vé và thanh toán",
+        "blocks": [
+          {
+            "text": "VĐV có thể khiếu nại về đơn đăng ký, giao dịch, BIB hoặc quyết định từ chối hoàn tiền trong vòng 30 ngày kể từ ngày giải kết thúc, kèm mã đăng ký và bằng chứng phù hợp. Khiếu nại về Ban tổ chức hoặc vận hành giải phải gắn với một đăng ký hoặc sự tham gia có thể xác minh.",
+            "bullet": false
+          },
+          {
+            "text": "Việc gửi khiếu nại không làm thay đổi nguyên tắc hoàn tiền tại Mục 6. Kết quả xử lý được ghi nhận và thông báo cho VĐV.",
+            "bullet": false
+          }
+        ]
+      }
+    ]
+  },
+  "photos": {
+    "title": "Điều khoản hình ảnh — RaceDay",
+    "version": "1.0",
+    "updatedLabel": "06/12/2026",
+    "source": "src/app/(main)/(user)/terms/photos/page.tsx",
+    "sections": [
+      {
+        "title": "1. Phạm vi áp dụng",
+        "blocks": [
+          {
+            "text": "Điều khoản này áp dụng cho ảnh giải chạy được tải lên RaceDay và chức năng tìm ảnh theo BIB, bao gồm việc ghi hình, gắn BIB, xem, tải ảnh, báo lỗi và yêu cầu gỡ ảnh. Điều khoản này bổ sung cho Điều khoản sử dụng chung của RaceDay.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "2. Ghi hình tại giải và hình ảnh của vận động viên (VĐV)",
+        "blocks": [
+          {
+            "text": "Giải chạy là sự kiện diễn ra ở nơi công cộng. Photographer do Ban tổ chức (BTC) phân công có thể chụp ảnh trên đường chạy, tại khu xuất phát, về đích và các khu vực khác của giải. VĐV tham gia giải hiểu rằng hình ảnh của mình có thể xuất hiện trong ảnh giải, kể cả ảnh của VĐV khác.",
+            "bullet": false
+          },
+          {
+            "text": "Ảnh được tải lên RaceDay để giúp VĐV tìm và lưu lại ảnh của mình. Việc đăng ký giải không có nghĩa là VĐV đồng ý cho RaceDay hoặc BTC dùng ảnh có hình VĐV vào quảng cáo hay mục đích thương mại; việc đó cần sự đồng ý riêng và cơ sở pháp lý phù hợp.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "3. Tìm ảnh theo BIB và công nghệ nhận diện",
+        "blocks": [
+          {
+            "text": "Ảnh có thể được xử lý bằng công nghệ nhận diện ký tự (OCR) để đọc số BIB xuất hiện trong ảnh. Kết quả nhận diện chỉ là gợi ý: có thể bỏ sót ảnh, hoặc gắn ảnh với sai BIB khi số BIB bị che, mờ hoặc gần giống nhau.",
+            "bullet": true
+          },
+          {
+            "text": "Liên kết giữa ảnh và BIB không phải là xác nhận chính thức về danh tính người trong ảnh.",
+            "bullet": true
+          },
+          {
+            "text": "Nếu RaceDay sử dụng nhận diện khuôn mặt, RaceDay phải đánh giá cơ sở pháp lý, tác động quyền riêng tư và biện pháp bảo vệ dữ liệu trước khi triển khai, và thông báo rõ cho VĐV trong điều khoản này.",
+            "bullet": true
+          },
+          {
+            "text": "Ảnh có thể chưa xuất hiện ngay sau giải vì còn đang được tải lên hoặc xử lý.",
+            "bullet": true
+          }
+        ]
+      },
+      {
+        "title": "4. Xem và tải ảnh",
+        "blocks": [
+          {
+            "text": "VĐV đăng nhập và tìm ảnh tại trang Tìm ảnh theo BIB theo giải và số BIB từ đăng ký của chính mình. VĐV chỉ nên tìm và tải ảnh có hình của mình.",
+            "bullet": false
+          },
+          {
+            "text": "Nếu BIB được chuyển nhượng hoặc đổi cự ly ngoài RaceDay mà không được BTC cập nhật, ảnh gắn với BIB đó có thể là của người khác. RaceDay không xử lý khiếu nại hình ảnh phát sinh từ thay đổi chưa được cập nhật này.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "5. Quyền sở hữu và quyền sử dụng ảnh",
+        "blocks": [
+          {
+            "text": "Quyền tác giả của ảnh thuộc Photographer hoặc BTC theo thỏa thuận của từng giải. RaceDay chỉ lưu trữ và hiển thị ảnh để phục vụ chức năng tìm ảnh.",
+            "bullet": false
+          },
+          {
+            "text": "Khi tải ảnh có hình của mình, VĐV được phép:",
+            "bullet": false
+          },
+          {
+            "text": "Lưu, in và sử dụng ảnh cho mục đích cá nhân, phi thương mại.",
+            "bullet": true
+          },
+          {
+            "text": "Chia sẻ ảnh lên mạng xã hội cá nhân; khuyến khích ghi nguồn tên giải hoặc Photographer khi có thể.",
+            "bullet": true
+          },
+          {
+            "text": "VĐV không được:",
+            "bullet": false
+          },
+          {
+            "text": "Bán, cấp phép lại hoặc dùng ảnh cho quảng cáo, mục đích thương mại khi chưa được phép.",
+            "bullet": true
+          },
+          {
+            "text": "Xóa hoặc che dấu bản quyền, logo giải hoặc tên Photographer trên ảnh, nếu có.",
+            "bullet": true
+          },
+          {
+            "text": "Chỉnh sửa ảnh để xúc phạm, gây hiểu nhầm hoặc làm sai lệch kết quả, thời gian thi đấu.",
+            "bullet": true
+          }
+        ]
+      },
+      {
+        "title": "6. Phí ảnh và hoàn tiền",
+        "blocks": [
+          {
+            "text": "Hiện tại VĐV xem và tải ảnh giải trên RaceDay miễn phí. Nếu sau này RaceDay hoặc BTC thu phí ảnh, mức phí sẽ được công bố trước khi VĐV thanh toán.",
+            "bullet": false
+          },
+          {
+            "text": "Khoản thanh toán cho ảnh, nếu có, áp dụng cùng nguyên tắc với vé: chỉ được hoàn tiền khi lỗi hệ thống, ví dụ bị trừ tiền nhiều lần hoặc đã thanh toán nhưng hệ thống không cho tải ảnh và không khắc phục được. Không hoàn tiền vì không thích ảnh, ảnh mờ do điều kiện chụp, mua nhầm ảnh hoặc ảnh có người khác. Cách gửi và xét duyệt yêu cầu theo Điều khoản mua vé và hoàn tiền .",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "7. Báo ảnh gắn sai và yêu cầu gỡ ảnh",
+        "blocks": [
+          {
+            "text": "Từ khung xem ảnh, VĐV có thể gửi báo cáo với một trong các lý do:",
+            "bullet": false
+          },
+          {
+            "text": "BIB trên ảnh không phải của mình.",
+            "bullet": true
+          },
+          {
+            "text": "Người trong ảnh không phải là mình.",
+            "bullet": true
+          },
+          {
+            "text": "Yêu cầu gỡ ảnh vì lý do riêng tư.",
+            "bullet": true
+          },
+          {
+            "text": "Lý do khác, kèm mô tả.",
+            "bullet": true
+          },
+          {
+            "text": "Photographer hoặc người có thẩm quyền của giải xem xét báo cáo, sửa liên kết BIB hoặc gỡ ảnh khi có căn cứ. Khi yêu cầu gỡ ảnh vì lý do riêng tư được chấp nhận, ảnh bị ẩn hoàn toàn khỏi RaceDay. Khiếu nại về hình ảnh cần gửi trong vòng 30 ngày kể từ ngày giải kết thúc.",
+            "bullet": false
+          }
+        ]
+      },
+      {
+        "title": "8. Quyền riêng tư và bảo vệ dữ liệu ảnh",
+        "blocks": [
+          {
+            "text": "Ảnh, số BIB và dữ liệu nhận diện được xem là dữ liệu cá nhân và được bảo vệ theo mức độ rủi ro. Chỉ người có quyền theo vai trò và theo giải được phân công mới được quản lý ảnh.",
+            "bullet": true
+          },
+          {
+            "text": "RaceDay không bán ảnh hoặc dữ liệu nhận diện của VĐV cho bên thứ ba. Dữ liệu chỉ được chia sẻ với bên có thẩm quyền và cho mục đích được phép.",
+            "bullet": true
+          },
+          {
+            "text": "Thời hạn lưu giữ ảnh và dữ liệu nhận diện được xác định trong chính sách lưu giữ dữ liệu của RaceDay. Khi không còn cần thiết, dữ liệu được xóa hoặc ẩn danh theo chính sách đó.",
+            "bullet": true
+          }
+        ]
+      },
+      {
+        "title": "9. Trách nhiệm của Photographer",
+        "blocks": [
+          {
+            "text": "Chỉ tải lên và quản lý ảnh của các giải được phân công.",
+            "bullet": true
+          },
+          {
+            "text": "Không tải lên ảnh phản cảm, ảnh chụp ở khu vực riêng tư như phòng thay đồ, khu vệ sinh, hoặc ảnh làm lộ thông tin y tế của VĐV.",
+            "bullet": true
+          },
+          {
+            "text": "Không cố ý gắn ảnh với sai BIB hoặc sai VĐV.",
+            "bullet": true
+          },
+          {
+            "text": "Xử lý báo cáo ảnh gắn sai và yêu cầu gỡ ảnh kịp thời, trung thực.",
+            "bullet": true
+          },
+          {
+            "text": "Không dùng ảnh hoặc dữ liệu lấy từ RaceDay cho mục đích ngoài phạm vi được giải cho phép.",
+            "bullet": true
+          }
+        ]
+      },
+      {
+        "title": "10. Hành vi bị cấm",
+        "blocks": [
+          {
+            "text": "Tìm, tải hoặc thu thập hàng loạt ảnh của VĐV khác.",
+            "bullet": true
+          },
+          {
+            "text": "Dùng ảnh của người khác để giả mạo danh tính, kết quả hoặc thành tích.",
+            "bullet": true
+          },
+          {
+            "text": "Dùng công cụ tự động để vượt qua giới hạn truy cập ảnh.",
+            "bullet": true
+          },
+          {
+            "text": "Đăng ảnh của người khác kèm thông tin cá nhân của họ khi chưa được đồng ý.",
+            "bullet": true
+          },
+          {
+            "text": "RaceDay có thể cảnh báo, hạn chế chức năng hoặc khóa tài khoản vi phạm theo Điều khoản sử dụng .",
+            "bullet": false
+          }
+        ]
+      }
+    ]
+  }
+}

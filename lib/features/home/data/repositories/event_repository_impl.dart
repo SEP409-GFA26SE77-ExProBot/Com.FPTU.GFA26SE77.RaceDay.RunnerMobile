@@ -6,8 +6,8 @@ import '../datasources/event_remote_data_source.dart';
 class EventRepositoryImpl implements EventRepository {
   final EventRemoteDataSource remoteDataSource;
 
-  EventRepositoryImpl({EventRemoteDataSource? remote})
-    : remoteDataSource = remote ?? EventRemoteDataSourceImpl();
+  EventRepositoryImpl({EventRemoteDataSource? remote, String? token})
+    : remoteDataSource = remote ?? EventRemoteDataSourceImpl(token: token);
 
   @override
   Future<EventLifecycle> getLifecycle(String id) =>

@@ -1,0 +1,36 @@
+import 'runner_models.dart';
+
+class RegistrationGroup {
+  final Json data;
+  RegistrationGroup(this.data);
+  String get id => data['id'] as String;
+  String get eventId => data['eventId'] as String;
+  String get eventName => data['eventName'] as String? ?? 'Giải chạy';
+  String get status => data['status'] as String;
+  double get totalAmount => (data['totalAmount'] as num).toDouble();
+  String get currency => data['currency'] as String? ?? 'VND';
+  DateTime? get heldUntil =>
+      DateTime.tryParse(data['slotHeldUntilUtc']?.toString() ?? '');
+  List<Registration> get members => (data['members'] as List)
+      .map((m) => Registration(Map<String, dynamic>.from(m as Map)))
+      .toList();
+}
+
+String normalizeGroupIdNumber(String value) =>
+    value.replaceAll(RegExp(r'[\s.\-]'), '').toUpperCase();
+
+String? validateGroupMembers(List<Json> members) {
+  if (members.length < 2 || members.length > 10) {
+    return 'Nhóm cần từ 2 đến 10 người.';
+  }
+  if (members.where((m) => m['isSelf'] == true).length > 1) {
+    return 'Chỉ một người trong nhóm được đánh dấu là chính bạn.';
+  }
+  final ids = <String>{};
+  for (var i = 0; i < members.length; i++) {
+    final id = normalizeGroupIdNumber(members[i]['idNumber']?.toString() ?? '');
+    if (id.isEmpty) return 'Vui lòng hoàn tất thông tin người ${i + 1}.';
+    if (!ids.add(id)) return 'CCCD của người ${i + 1} bị trùng trong nhóm.';
+  }
+  return null;
+}

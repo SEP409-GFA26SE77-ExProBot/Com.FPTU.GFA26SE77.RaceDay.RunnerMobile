@@ -2,6 +2,7 @@ import '../../domain/entities/user_entity.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_local_data_source.dart';
 import '../datasources/auth_remote_data_source.dart';
+import '../../../notifications/data/push_notifications.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   final AuthRemoteDataSource remoteDataSource;
@@ -32,12 +33,14 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<void> logout() {
-    return localDataSource.clearUserSession();
+  Future<void> logout() async {
+    await PushNotifications.instance.deactivate();
+    await localDataSource.clearUserSession();
   }
 
   @override
-  Future<void> deleteToken() {
-    return localDataSource.clearUserSession();
+  Future<void> deleteToken() async {
+    await PushNotifications.instance.deactivate();
+    await localDataSource.clearUserSession();
   }
 }

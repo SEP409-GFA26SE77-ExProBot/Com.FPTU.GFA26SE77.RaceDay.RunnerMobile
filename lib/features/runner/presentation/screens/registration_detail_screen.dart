@@ -1,11 +1,18 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../authentication/domain/entities/user_entity.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
 import '../widgets/runner_widgets.dart';
+import '../widgets/activity_widgets.dart';
+import '../widgets/registration_progress_panel.dart';
+import '../widgets/prize_award_panel.dart';
+import '../widgets/bib_preview.dart';
+import '../widgets/cancelled_event_refund_panel.dart';
 import 'payment_screen.dart';
 import 'registration_form_screen.dart';
 import 'photos_screen.dart';
@@ -20,12 +27,14 @@ class RegistrationDetailScreen extends StatefulWidget {
   final UserEntity user;
   final RunnerRepository repository;
   final bool openPayment;
+  final RunnerActivityApi? activityApi;
   const RegistrationDetailScreen({
     super.key,
     required this.registrationId,
     required this.user,
     required this.repository,
     this.openPayment = false,
+    this.activityApi,
   });
   @override
   State<RegistrationDetailScreen> createState() =>
@@ -35,6 +44,8 @@ class RegistrationDetailScreen extends StatefulWidget {
 class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
     with WidgetsBindingObserver {
   Timer? _poll;
+  late final activityApi =
+      widget.activityApi ?? RunnerActivityApi(token: widget.user.token);
   bool _polling = false, _active = true, _loadingDetails = false;
   int _loadVersion = 0;
   Registration? registration;
@@ -144,6 +155,7 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
     setState(() => loading = false);
     if (widget.openPayment &&
         !didAutoOpen &&
+        registration?.eventCancelled != true &&
         registration?.status == 'pending_payment') {
       didAutoOpen = true;
       await _payment();
@@ -151,11 +163,14 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
   }
 
   Future<void> _payment() async {
+    if (registration?.eventCancelled == true) return;
     await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) =>
-            race != null && registration?.status == 'pending_payment'
+            race != null &&
+                registration?.status == 'pending_payment' &&
+                registration?.groupId == null
             ? RegistrationFormScreen(
                 race: race!,
                 resumeRegistration: registration,
@@ -202,6 +217,7 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
   Widget build(BuildContext context) {
     final r = registration;
     final reconciliation =
+        r?.eventCancelled != true &&
         payment?.status == 'paid' &&
         ['pending_payment', 'cancelled'].contains(r?.status);
     return Scaffold(
@@ -230,9 +246,40 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                         ),
                       if (extraError != null)
                         RunnerNotice(extraError!, onRetry: _load),
-                      if (['confirmed', 'finished'].contains(r.status))
+                      if (r.eventCancelled)
+                        CancelledEventRefundPanel(
+                          key: ValueKey((r.id, _loadVersion)),
+                          registration: r,
+                          api: activityApi,
+                        ),
+                      if (!r.eventCancelled &&
+                          ['confirmed', 'finished'].contains(r.status))
                         _TicketPanel(registration: r),
-                      if (r.status == 'pending_approval')
+                      if (!r.eventCancelled &&
+                          ['confirmed', 'finished'].contains(r.status)) ...[
+                        RegistrationProgressPanel(
+                          registration: r,
+                          api: activityApi,
+                          onChanged: (patch) => setState(
+                            () => registration = Registration({
+                              ...registration!.data,
+                              ...patch,
+                            }),
+                          ),
+                        ),
+                        PrizeAwardPanel(
+                          registration: r,
+                          api: activityApi,
+                          repository: widget.repository,
+                          onChanged: (prize) => setState(
+                            () => registration = Registration({
+                              ...registration!.data,
+                              'prize': prize,
+                            }),
+                          ),
+                        ),
+                      ],
+                      if (!r.eventCancelled && r.status == 'pending_approval')
                         const RunnerPanel(
                           title: 'Chờ BTC duyệt',
                           children: [
@@ -245,6 +292,8 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                       RunnerPanel(
                         title: r.eventName,
                         children: [
+                          if (r.isProxy) const StatusPill('Đăng ký hộ'),
+                          infoLine('Người tham gia', r.fullName),
                           if (r.status != 'pending_approval')
                             StatusPill(r.statusLabel),
                           infoLine('Cự ly', r.distanceLabel),
@@ -265,7 +314,7 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                         const RunnerNotice(
                           'Đã nhận thanh toán, đăng ký đang cần xử lý. Vui lòng liên hệ BTC và cung cấp mã đăng ký.',
                         ),
-                      if (r.status == 'pending_payment')
+                      if (!r.eventCancelled && r.status == 'pending_payment')
                         FilledButton.icon(
                           style: FilledButton.styleFrom(
                             backgroundColor: AppColors.primaryDark,
@@ -275,10 +324,12 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                           label: Text(
                             reconciliation
                                 ? 'Kiểm tra trạng thái thanh toán'
-                                : 'Tiếp tục thanh toán',
+                                : r.groupId == null
+                                ? 'Tiếp tục thanh toán'
+                                : 'Thanh toán chung cả nhóm',
                           ),
                         ),
-                      if (r.status == 'rejected') ...[
+                      if (!r.eventCancelled && r.status == 'rejected') ...[
                         RunnerPanel(
                           title: 'Lý do từ chối',
                           children: [
@@ -485,86 +536,109 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
   }
 }
 
-class _TicketPanel extends StatelessWidget {
+class _TicketPanel extends StatefulWidget {
   final Registration registration;
 
   const _TicketPanel({required this.registration});
 
   @override
+  State<_TicketPanel> createState() => _TicketPanelState();
+}
+
+class _TicketPanelState extends State<_TicketPanel> {
+  final qrKey = GlobalKey();
+  bool saving = false;
+
+  Future<void> saveQr() async {
+    if (saving) return;
+    setState(() => saving = true);
+    ui.Image? image;
+    try {
+      final boundary =
+          qrKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
+      image = await boundary.toImage(pixelRatio: 3);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null) {
+        throw Exception('Không xuất được mã QR. Vui lòng thử lại.');
+      }
+      if (mounted) {
+        await saveImage(
+          context,
+          data.buffer.asUint8List(),
+          'raceday-qr-${widget.registration.bib}',
+        );
+      }
+    } catch (e) {
+      if (mounted) activityMessage(context, e.toString());
+    } finally {
+      image?.dispose();
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final r = registration;
+    final r = widget.registration;
     return RunnerPanel(
       title: 'Vé tham dự',
       children: [
         if (r.hasTicket) ...[
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColors.textPrimary,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          r.eventName,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        if (r.distanceLabel.isNotEmpty)
-                          Text(
-                            r.distanceLabel,
-                            style: const TextStyle(color: Color(0xFFDCE5F2)),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Flexible(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        const Text(
-                          'SỐ BIB',
-                          style: TextStyle(
-                            color: Color(0xFFDCE5F2),
-                            fontSize: 12,
-                          ),
-                        ),
-                        Text(
-                          r.bib!,
-                          textAlign: TextAlign.end,
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                              ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          BibPreview(registration: r),
+          const Text(
+            'Hình minh họa BIB của bạn. BIB thật nhận tại khu phát kit.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 260),
               child: AspectRatio(
                 aspectRatio: 1,
-                child: QrImageView(
-                  data: r.qrJson!,
-                  backgroundColor: Colors.white,
-                  padding: const EdgeInsets.all(14),
+                child: RepaintBoundary(
+                  key: qrKey,
+                  child: QrImageView(
+                    data: r.qrJson!,
+                    backgroundColor: Colors.white,
+                    padding: const EdgeInsets.all(20),
+                  ),
                 ),
               ),
             ),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(
+                        title: const Text('QR check-in toàn màn hình'),
+                      ),
+                      body: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 600),
+                          child: QrImageView(
+                            data: r.qrJson!,
+                            backgroundColor: Colors.white,
+                            padding: const EdgeInsets.all(24),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.fullscreen),
+                label: const Text('QR toàn màn hình'),
+              ),
+              OutlinedButton.icon(
+                onPressed: saving ? null : saveQr,
+                icon: const Icon(Icons.download_outlined),
+                label: Text(saving ? 'Đang lưu…' : 'Lưu QR PNG'),
+              ),
+            ],
           ),
           Text(
             r.checkedInAt == null

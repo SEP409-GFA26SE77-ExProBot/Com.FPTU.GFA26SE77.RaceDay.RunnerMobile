@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/errors/app_exceptions.dart';
+import '../domain/leaderboard_page.dart';
 import '../domain/runner_models.dart';
 
 class ActivityPage {
@@ -104,19 +106,39 @@ class RunnerActivityApi {
       jsonRows(await get('photo/me/disputes'));
   Future<List<Json>> myResults() async =>
       jsonRows(await get('event/leaderboards/mine'));
+  Future<List<Json>> events() async => jsonRows(await get('event'));
+  Future<Set<String>> photoEventIds() async =>
+      (await get('photo/public/event-ids') as List).cast<String>().toSet();
+  Future<Json?> myLeaderboard(
+    String eventId,
+    String distanceId,
+    String gender,
+  ) async {
+    try {
+      return personalLeaderboard(
+        await get('event/leaderboards/mine', {
+          'eventId': eventId,
+          'distanceId': distanceId,
+          'gender': gender,
+        }),
+      );
+    } on AppException catch (e) {
+      if (e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
   Future<List<Json>> distances(String eventId) async =>
       jsonRows(await get('event/distances', {'eventId': eventId}));
-  Future<ActivityPage> leaderboard(
+  Future<LeaderboardPage> leaderboard(
     String eventId,
     String distanceId,
     String gender, {
     int page = 1,
-  }) async => ActivityPage.fromJson(
-    Json.from(
-      await get(
-        'event/${Uri.encodeComponent(eventId)}/distances/${Uri.encodeComponent(distanceId)}/leaderboard',
-        {'gender': gender, 'page': '$page', 'pageSize': '50'},
-      ),
+  }) async => LeaderboardPage.fromResponse(
+    await get(
+      'event/${Uri.encodeComponent(eventId)}/distances/${Uri.encodeComponent(distanceId)}/leaderboard',
+      {'gender': gender, 'page': '$page', 'pageSize': '50'},
     ),
     page,
     50,
@@ -170,11 +192,124 @@ class RunnerActivityApi {
       'systemErrorClaim': 'true',
     }),
   );
-  Future<void> requestRefund(String paymentId, String reason) async {
+  Future<List<Json>> refundBanks() async =>
+      jsonRows(await get('finance/runner/banks'));
+
+  Future<Json> verifyRefundBank(String bin, String accountNumber) async =>
+      Json.from(
+        await post('finance/runner/bank-account/verify', {
+          'bin': bin,
+          'accountNumber': accountNumber.trim(),
+        }),
+      );
+
+  Future<void> requestRefund(
+    String paymentId,
+    String reason, {
+    required String bankName,
+    required String accountNumber,
+    required String accountHolderName,
+    required String bin,
+    required String verificationToken,
+  }) async {
     await post('finance/runner/refunds', {
       'paymentId': paymentId,
       'reason': reason.trim(),
       'systemErrorClaim': true,
+      'bankAccount': {
+        'bin': bin,
+        'verificationToken': verificationToken,
+        'bankName': bankName.trim(),
+        'accountNumber': accountNumber.trim(),
+        'accountHolderName': accountHolderName.trim(),
+      },
     });
   }
+
+  Future<void> saveRefundBankAccount(
+    String refundId, {
+    required String bankName,
+    required String accountNumber,
+    required String accountHolderName,
+    required String bin,
+    required String verificationToken,
+  }) async {
+    await client.put(
+      url('finance/runner/refunds/$refundId/bank-account'),
+      token: token,
+      body: {
+        'bin': bin,
+        'verificationToken': verificationToken,
+        'bankName': bankName.trim(),
+        'accountNumber': accountNumber.trim(),
+        'accountHolderName': accountHolderName.trim(),
+      },
+    );
+  }
+
+  Future<Json> apparel(String eventId) async =>
+      Json.from(await get('event/${Uri.encodeComponent(eventId)}/apparel'));
+
+  Future<Json> eventReports(String eventId) async => Json.from(
+    await get('event/${Uri.encodeComponent(eventId)}/reports/mine'),
+  );
+
+  Future<void> createEventReport(String eventId, Json body) async {
+    await post('event/${Uri.encodeComponent(eventId)}/reports', body);
+  }
+
+  Future<Json> reportKitNotReceived(
+    String registrationId,
+    String note,
+  ) async => Json.from(
+    await post(
+      'event/registrations/${Uri.encodeComponent(registrationId)}/kit-not-received',
+      {'note': note.trim().isEmpty ? null : note.trim()},
+    ),
+  );
+
+  Future<List<Json>> prizeBanks() async =>
+      jsonRows(await get('finance/organizer/banks'));
+
+  Future<Json> verifyPrizeBank(String bin, String accountNumber) async =>
+      Json.from(
+        await post('finance/organizer/bank-account/verify', {
+          'bin': bin,
+          'accountNumber': accountNumber.trim(),
+        }),
+      );
+
+  Future<Json> submitPrizeBank(
+    String registrationId,
+    Json body,
+  ) async => Json.from(
+    await client.put(
+      url(
+        'event/registrations/${Uri.encodeComponent(registrationId)}/prize/bank-account',
+      ),
+      token: token,
+      body: body,
+    ),
+  );
+
+  Future<Json> confirmPrizeReceived(String registrationId) async => Json.from(
+    await post(
+      'event/registrations/${Uri.encodeComponent(registrationId)}/prize/received',
+      {},
+    ),
+  );
+
+  Future<Json> reportPrizeNotReceived(
+    String registrationId,
+    String note,
+    String evidenceUrl,
+  ) async => Json.from(
+    await post(
+      'event/registrations/${Uri.encodeComponent(registrationId)}/prize/not-received',
+      {
+        'note': note.trim().isEmpty ? null : note.trim(),
+        'evidenceLinks': [evidenceUrl],
+      },
+    ),
+  );
 }

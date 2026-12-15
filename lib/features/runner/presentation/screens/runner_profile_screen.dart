@@ -7,6 +7,7 @@ import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
 import '../../data/runner_activity_api.dart';
 import '../widgets/activity_widgets.dart';
+import '../widgets/runner_terms_links.dart';
 import '../../../authentication/presentation/screens/account_screen.dart';
 
 class RunnerProfileScreen extends StatefulWidget {
@@ -485,6 +486,7 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                           value: 'Vận động viên',
                           icon: Icons.directions_run,
                         ),
+                        const RunnerTermsLinks(),
                       ],
                     ),
                   ],

@@ -2,7 +2,51 @@
 
 This is the Flutter mobile and web client for the RaceDay application.
 
-## Before you start
+## Install on an Android phone using the hosted backend
+
+The app uses `https://api.raceday.site` by default. In the project root, `.env`
+contains:
+
+```dotenv
+API_URL=https://api.raceday.site
+```
+
+The phone only needs internet access; a local backend and the same Wi-Fi network
+are not required.
+
+Build an APK to copy to your phone:
+
+```powershell
+flutter pub get
+flutter build apk --release
+```
+
+The installable file is `build/app/outputs/flutter-apk/app-release.apk`. Copy it
+to your Android phone, open it, and allow installation from that source when
+Android asks. This build currently uses the project's debug signing key for
+direct installation; configure a release signing key before store distribution.
+
+This repository has no iOS target, so this APK is for Android phones.
+
+## Android push notifications
+
+Place the Firebase Android app configuration at `android/app/google-services.json`.
+Its package must match `com.example.runner_mobile`. Firebase configuration is read
+from this native file; `.env` is only needed for the backend URL.
+
+After login or session restoration, the app requests notification permission and
+registers its FCM token with WebAPI. Logout removes the token. The bell opens the
+same notification inbox used by UserWeb, including unread filters and read actions.
+Foreground notifications use the Android channel `raceday_default`.
+
+See [notification setup and local verification](docs/notifications.md).
+
+## Local backend development
+
+The remaining setup instructions use a backend running on your computer. Follow
+them only when developing against a local backend instead of the hosted API.
+
+### Before you start
 
 Make sure you have:
 
@@ -100,7 +144,9 @@ flutter run -d chrome
 - Event details and tickets link to the published leaderboard and the course map
   for each distance. Registration workflow and race status are displayed separately.
 - Certificates are exported as PNG images after the API confirms eligibility.
-- Refund requests are system-error claims awaiting verification; a quote is not an approved refund.
+- Refund requests require the receiving bank, account number and account holder name, alongside the system-error claim. Account numbers remain strings to preserve leading zeroes.
+- Payment history lets the runner add or edit bank details while a refund is `requested`, including automatic/older claims without a bank account. After approval, details are read-only and the status is “Đã duyệt — chờ chuyển khoản”.
+- A refund becomes completed only after the manager confirms the external transfer with a receipt. The runner can view the receipt and approval/transfer times in payment history. A quote or approval alone does not mean money has been transferred.
 
 These features use the existing WebAPI contracts. BIB searches only return matched,
 published photos. OCR processing and photo publication remain server/photographer tasks.

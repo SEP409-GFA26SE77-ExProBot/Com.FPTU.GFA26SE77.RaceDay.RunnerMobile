@@ -8,7 +8,8 @@ import 'complaints_screen.dart';
 import 'payment_history_screen.dart';
 import 'photos_screen.dart';
 import 'race_history_screen.dart';
-import 'results_screen.dart';
+import 'results_hub_screen.dart';
+import 'registered_events_screen.dart';
 
 class RunnerActivityScreen extends StatelessWidget {
   final UserEntity user;
@@ -37,7 +38,7 @@ class RunnerActivityScreen extends StatelessWidget {
         icon: Icons.emoji_events_outlined,
         background: AppColors.primaryLight,
         foreground: AppColors.primaryDark,
-        screen: MyResultsScreen(api: service),
+        screen: ResultsHubScreen(api: service),
       ),
       (
         title: 'Chứng nhận',
@@ -203,6 +204,23 @@ class RunnerActivityScreen extends StatelessWidget {
                     ),
                     onTap: () => open(
                       ComplaintsScreen(api: service, repository: repository),
+                    ),
+                  ),
+                ),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.event_available_outlined),
+                    title: const Text('Giải đã đăng ký'),
+                    subtitle: const Text(
+                      'Tìm giải theo tên, địa điểm và trạng thái',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => open(
+                      RegisteredEventsScreen(
+                        user: user,
+                        repository: repository,
+                        api: service,
+                      ),
                     ),
                   ),
                 ),

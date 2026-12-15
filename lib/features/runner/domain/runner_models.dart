@@ -39,6 +39,8 @@ class RaceDetail {
   final String? banner, description, endDate, startTime;
   final DateTime? opensAt, closesAt, packageExpiresAt;
   final List<RaceDistance> distances;
+  final Json rules;
+  final List<Json> prizes;
   const RaceDetail({
     required this.id,
     required this.name,
@@ -49,6 +51,8 @@ class RaceDetail {
     required this.organizerEmail,
     required this.organizerPhone,
     required this.distances,
+    this.rules = const {},
+    this.prizes = const [],
     this.banner,
     this.description,
     this.endDate,
@@ -81,9 +85,14 @@ class Registration {
   String get eventId => data['eventId'] as String;
   String get distanceId => data['distanceId'] as String;
   String get status => data['status'] as String;
+  bool get eventCancelled => data['eventCancelled'] == true;
+  String? get eventCancellationReason =>
+      data['eventCancellationReason'] as String?;
   String get eventName => data['eventName'] as String? ?? 'Giải chạy';
   String get distanceLabel => data['distanceLabel'] as String? ?? '';
   String get fullName => data['fullName'] as String? ?? '';
+  bool get isProxy => data['isProxy'] == true;
+  String? get groupId => data['groupId'] as String?;
   String? get bib => data['bibNumber'] as String?;
   String? get ticketCode => data['ticketCode'] as String?;
   String? get rejectionReason => data['rejectionReason'] as String?;
@@ -149,6 +158,7 @@ String registrationStatusLabel(String status) => switch (status) {
 class RunnerPayment {
   final String id, status, currency;
   final String? registrationId, checkoutUrl;
+  final String? referenceId, purpose;
   final String? qrCode, accountNumber, accountName, bin, transferDescription;
   final double amount;
   final DateTime createdAt;
@@ -159,6 +169,8 @@ class RunnerPayment {
     required this.amount,
     required this.createdAt,
     this.registrationId,
+    this.referenceId,
+    this.purpose,
     this.checkoutUrl,
     this.qrCode,
     this.accountNumber,
@@ -177,6 +189,8 @@ class RunnerPayment {
       amount: amount,
       createdAt: createdAt,
       registrationId: registrationId,
+      referenceId: referenceId,
+      purpose: purpose,
       checkoutUrl: checkoutUrl ?? previous.checkoutUrl,
       qrCode: qrCode ?? previous.qrCode,
       accountNumber: accountNumber ?? previous.accountNumber,
