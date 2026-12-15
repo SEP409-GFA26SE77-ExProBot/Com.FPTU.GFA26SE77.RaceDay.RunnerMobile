@@ -3,7 +3,9 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../authentication/domain/entities/user_entity.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
+import '../../domain/ticket_entries.dart';
 import '../widgets/runner_widgets.dart';
+import '../widgets/group_ticket_card.dart';
 import 'registration_detail_screen.dart';
 
 class RegistrationListScreen extends StatefulWidget {
@@ -86,9 +88,7 @@ class _RegistrationListScreenState extends State<RegistrationListScreen>
     if (error != null && !_hasLoaded) {
       return Center(child: RunnerNotice(error!, onRetry: _load));
     }
-    final filtered = registrations
-        .where((r) => status == 'all' || r.displayStatus == status)
-        .toList();
+    final entries = buildTicketEntries(registrations, status: status);
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 660),
@@ -150,23 +150,31 @@ class _RegistrationListScreenState extends State<RegistrationListScreen>
                 onChanged: (value) => setState(() => status = value!),
               ),
               const SizedBox(height: 12),
-              if (filtered.isEmpty)
+              if (entries.isEmpty)
                 const RunnerNotice(
                   'Chưa có đăng ký phù hợp. Khám phá giải để bắt đầu hành trình của bạn.',
                 )
               else ...[
                 Text(
-                  '${filtered.length} đăng ký',
+                  '${entries.fold<int>(0, (n, e) => n + e.matches.length)} đăng ký · ${entries.where((e) => e.members.length > 1).length} nhóm',
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
                     color: AppColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 8),
-                for (final registration in filtered)
-                  _RegistrationCard(
-                    registration: registration,
-                    onTap: () => _open(registration),
-                  ),
+                for (final entry in entries)
+                  if (entry.members.length > 1)
+                    GroupTicketCard(
+                      key: ValueKey('${entry.key}:$status'),
+                      entry: entry,
+                      filtered: status != 'all',
+                      onOpen: _open,
+                    )
+                  else
+                    _RegistrationCard(
+                      registration: entry.members.single,
+                      onTap: () => _open(entry.members.single),
+                    ),
               ],
             ],
           ),
