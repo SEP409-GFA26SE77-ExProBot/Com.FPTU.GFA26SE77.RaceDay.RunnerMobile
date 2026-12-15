@@ -85,6 +85,9 @@ class Registration {
   String get eventId => data['eventId'] as String;
   String get distanceId => data['distanceId'] as String;
   String get status => data['status'] as String;
+  bool get eventCancelled => data['eventCancelled'] == true;
+  String? get eventCancellationReason =>
+      data['eventCancellationReason'] as String?;
   String get eventName => data['eventName'] as String? ?? 'Giải chạy';
   String get distanceLabel => data['distanceLabel'] as String? ?? '';
   String get fullName => data['fullName'] as String? ?? '';

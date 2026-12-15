@@ -20,16 +20,21 @@ class PaymentController extends ChangeNotifier {
     required this.userId,
     this.groupsApi,
   });
-  bool get orderPending => group == null
-      ? registration?.status == 'pending_payment'
-      : group!.status == 'pending_payment';
-  bool get settled => group == null
-      ? ['pending_approval', 'confirmed'].contains(registration?.status)
-      : ['paid', 'partially_refunded'].contains(group!.status) &&
-            group!.members.every((r) => r.status != 'pending_payment');
+  bool get orderPending =>
+      registration?.eventCancelled != true &&
+      (group == null
+          ? registration?.status == 'pending_payment'
+          : group!.status == 'pending_payment');
+  bool get settled =>
+      registration?.eventCancelled != true &&
+      (group == null
+          ? ['pending_approval', 'confirmed'].contains(registration?.status)
+          : ['paid', 'partially_refunded'].contains(group!.status) &&
+                group!.members.every((r) => r.status != 'pending_payment'));
   bool get canPay =>
       !busy && verified && orderPending && payment?.status == 'pending';
   bool get needsReconciliation =>
+      registration?.eventCancelled != true &&
       payment?.status == 'paid' &&
       (group == null
           ? ['pending_payment', 'cancelled'].contains(registration?.status)
@@ -195,6 +200,7 @@ class PaymentController extends ChangeNotifier {
   Future<void> poll() async {
     if (busy ||
         _disposed ||
+        registration?.eventCancelled == true ||
         (payment?.status != 'pending' &&
             !(group != null && !settled && payment?.paid == true))) {
       return;

@@ -12,6 +12,7 @@ import '../widgets/activity_widgets.dart';
 import '../widgets/registration_progress_panel.dart';
 import '../widgets/prize_award_panel.dart';
 import '../widgets/bib_preview.dart';
+import '../widgets/cancelled_event_refund_panel.dart';
 import 'payment_screen.dart';
 import 'registration_form_screen.dart';
 import 'photos_screen.dart';
@@ -154,6 +155,7 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
     setState(() => loading = false);
     if (widget.openPayment &&
         !didAutoOpen &&
+        registration?.eventCancelled != true &&
         registration?.status == 'pending_payment') {
       didAutoOpen = true;
       await _payment();
@@ -161,6 +163,7 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
   }
 
   Future<void> _payment() async {
+    if (registration?.eventCancelled == true) return;
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -214,6 +217,7 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
   Widget build(BuildContext context) {
     final r = registration;
     final reconciliation =
+        r?.eventCancelled != true &&
         payment?.status == 'paid' &&
         ['pending_payment', 'cancelled'].contains(r?.status);
     return Scaffold(
@@ -242,9 +246,17 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                         ),
                       if (extraError != null)
                         RunnerNotice(extraError!, onRetry: _load),
-                      if (['confirmed', 'finished'].contains(r.status))
+                      if (r.eventCancelled)
+                        CancelledEventRefundPanel(
+                          key: ValueKey((r.id, _loadVersion)),
+                          registration: r,
+                          api: activityApi,
+                        ),
+                      if (!r.eventCancelled &&
+                          ['confirmed', 'finished'].contains(r.status))
                         _TicketPanel(registration: r),
-                      if (['confirmed', 'finished'].contains(r.status)) ...[
+                      if (!r.eventCancelled &&
+                          ['confirmed', 'finished'].contains(r.status)) ...[
                         RegistrationProgressPanel(
                           registration: r,
                           api: activityApi,
@@ -267,7 +279,7 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                           ),
                         ),
                       ],
-                      if (r.status == 'pending_approval')
+                      if (!r.eventCancelled && r.status == 'pending_approval')
                         const RunnerPanel(
                           title: 'Chờ BTC duyệt',
                           children: [
@@ -302,7 +314,7 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                         const RunnerNotice(
                           'Đã nhận thanh toán, đăng ký đang cần xử lý. Vui lòng liên hệ BTC và cung cấp mã đăng ký.',
                         ),
-                      if (r.status == 'pending_payment')
+                      if (!r.eventCancelled && r.status == 'pending_payment')
                         FilledButton.icon(
                           style: FilledButton.styleFrom(
                             backgroundColor: AppColors.primaryDark,
@@ -317,7 +329,7 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                                 : 'Thanh toán chung cả nhóm',
                           ),
                         ),
-                      if (r.status == 'rejected') ...[
+                      if (!r.eventCancelled && r.status == 'rejected') ...[
                         RunnerPanel(
                           title: 'Lý do từ chối',
                           children: [

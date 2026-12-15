@@ -262,7 +262,9 @@ class _PaymentScreenState extends State<PaymentScreen>
                         ),
                         const SizedBox(height: 10),
                         StatusPill(
-                          controller.group == null
+                          r.eventCancelled
+                              ? 'Giải đã bị BTC hủy'
+                              : controller.group == null
                               ? r.statusLabel
                               : controller.orderPending
                               ? 'Chờ thanh toán cả nhóm'
@@ -317,15 +319,35 @@ class _PaymentScreenState extends State<PaymentScreen>
                   const RunnerNotice(
                     'Đã nhận thanh toán, đăng ký đang cần xử lý. Vui lòng liên hệ Ban tổ chức và cung cấp mã đăng ký.',
                   ),
-                if (r.status == 'pending_approval')
+                if (r.eventCancelled) ...[
+                  const RunnerNotice(
+                    'Giải đã bị BTC hủy. Xem chi tiết vé để theo dõi hoàn tiền.',
+                  ),
+                  OutlinedButton(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => RegistrationDetailScreen(
+                          registrationId: r.id,
+                          user: widget.user,
+                          repository: widget.repository,
+                        ),
+                      ),
+                    ),
+                    child: const Text('Xem hoàn tiền'),
+                  ),
+                ],
+                if (!r.eventCancelled && r.status == 'pending_approval')
                   const RunnerNotice(
                     'Đã thanh toán — chờ BTC duyệt hồ sơ. BIB và QR sẽ xuất hiện sau khi được duyệt.',
                   ),
-                if (r.status == 'confirmed')
+                if (!r.eventCancelled && r.status == 'confirmed')
                   const RunnerNotice(
                     'Vé đã sẵn sàng. Xem BIB và QR trong chi tiết đăng ký.',
                   ),
-                if (r.status == 'cancelled' && !controller.needsReconciliation)
+                if (!r.eventCancelled &&
+                    r.status == 'cancelled' &&
+                    !controller.needsReconciliation)
                   const RunnerNotice('Đăng ký đã được hủy.'),
                 if (mock) ...[
                   const Padding(
