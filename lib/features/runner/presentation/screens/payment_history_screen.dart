@@ -91,6 +91,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                 .firstOrNull;
             final bank = refund?['bankAccount'] as Map?;
             final registrationId = p['registrationId'] as String?;
+            final isGroup = p['purpose'] == 'registration_group';
             return RunnerPanel(
               title: money(
                 p['amount'] as num?,
@@ -98,6 +99,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
               ),
               children: [
                 StatusPill(paymentStatus(p['status'])),
+                if (isGroup) infoLine('Loại giao dịch', 'Thanh toán cả nhóm'),
                 infoLine('Giải', p['eventName'] as String?),
                 infoLine('Cự ly', p['distanceName'] as String?),
                 infoLine(
@@ -150,6 +152,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                               api: widget.api,
                               paymentId: p['id'] as String,
                               existingRefund: refund,
+                              isGroup: isGroup,
                             ),
                           ),
                         );
@@ -197,7 +200,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                     ),
                   ),
                 if (p['status'] == 'paid' &&
-                    registrationId != null &&
+                    (registrationId != null || isGroup) &&
                     (refund == null || refund['status'] == 'rejected'))
                   OutlinedButton(
                     onPressed: () async {
@@ -208,12 +211,17 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                             api: widget.api,
                             paymentId: p['id'] as String,
                             repository: widget.repository,
+                            isGroup: isGroup,
                           ),
                         ),
                       );
                       if (mounted && sent == true) setState(() => revision++);
                     },
-                    child: const Text('Yêu cầu hoàn do lỗi hệ thống'),
+                    child: Text(
+                      isGroup
+                          ? 'Yêu cầu hoàn cả nhóm'
+                          : 'Yêu cầu hoàn do lỗi hệ thống',
+                    ),
                   ),
               ],
             );
@@ -229,12 +237,14 @@ class RefundScreen extends StatefulWidget {
   final String paymentId;
   final RunnerRepository? repository;
   final Json? existingRefund;
+  final bool isGroup;
   const RefundScreen({
     super.key,
     required this.api,
     required this.paymentId,
     this.repository,
     this.existingRefund,
+    this.isGroup = false,
   });
   @override
   State<RefundScreen> createState() => _RefundScreenState();
@@ -401,7 +411,13 @@ class _RefundScreenState extends State<RefundScreen> {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppColors.surfaceMuted,
     appBar: AppBar(
-      title: Text(editingBank ? 'Tài khoản nhận hoàn' : 'Yêu cầu hoàn tiền'),
+      title: Text(
+        editingBank
+            ? 'Tài khoản nhận hoàn'
+            : widget.isGroup
+            ? 'Yêu cầu hoàn cả nhóm'
+            : 'Yêu cầu hoàn tiền',
+      ),
     ),
     body: ActivityResource<Json>(
       load: () => editingBank
@@ -443,6 +459,11 @@ class _RefundScreenState extends State<RefundScreen> {
                         'Manager duyệt yêu cầu rồi chuyển khoản riêng. Chỉ hiển thị đã hoàn tiền sau khi có xác nhận chuyển khoản kèm biên nhận. Vé/BIB sẽ bị hủy khi được duyệt.',
                         style: TextStyle(color: AppColors.textSecondary),
                       ),
+                      if (widget.isGroup)
+                        const Text(
+                          'Yêu cầu áp dụng cho toàn bộ nhóm. Khi được duyệt, tất cả vé/BIB của nhóm bị hủy và tiền hoàn về tài khoản do người mua giùm cung cấp.',
+                          style: TextStyle(color: AppColors.textSecondary),
+                        ),
                     ],
                   ),
                 Form(
