@@ -10,11 +10,15 @@ abstract class EventRemoteDataSource {
 
 class EventRemoteDataSourceImpl implements EventRemoteDataSource {
   final ApiClient apiClient;
-  EventRemoteDataSourceImpl({ApiClient? client})
+  final String? token;
+  EventRemoteDataSourceImpl({ApiClient? client, this.token})
     : apiClient = client ?? ApiClient();
   @override
   Future<EventLifecycle> getLifecycle(String id) async {
-    final response = await apiClient.get(ApiEndpoints.eventDetail(id));
+    final response = await apiClient.get(
+      ApiEndpoints.eventDetail(id),
+      token: token,
+    );
     if (response is! Map ||
         response['id'] != id ||
         response['status'] is! String ||
@@ -40,7 +44,10 @@ class EventRemoteDataSourceImpl implements EventRemoteDataSource {
 
   @override
   Future<List<EventModel>> getEvents() async {
-    final response = await apiClient.get(ApiEndpoints.events);
+    final response = await apiClient.get(
+      ApiEndpoints.discoverEvents,
+      token: token,
+    );
     if (response is! List) {
       throw const FormatException('Dữ liệu danh sách giải không hợp lệ.');
     }

@@ -58,7 +58,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    controller = widget.controller ?? HomeController();
+    controller = widget.controller ?? HomeController(token: widget.user.token);
     repository =
         widget.repository ?? RunnerRepositoryImpl(token: widget.user.token);
     controller.addListener(_changed);

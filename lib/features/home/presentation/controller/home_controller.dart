@@ -124,10 +124,12 @@ class HomeController extends ChangeNotifier {
   ];
 
   HomeController({
+    String? token,
     GetEventsUseCase? getEventsUseCase,
     DateTime Function()? clock,
   }) : _getEventsUseCase =
-           getEventsUseCase ?? GetEventsUseCase(EventRepositoryImpl()),
+           getEventsUseCase ??
+           GetEventsUseCase(EventRepositoryImpl(token: token)),
        _clock = clock ?? DateTime.now;
 
   void _notify() {
