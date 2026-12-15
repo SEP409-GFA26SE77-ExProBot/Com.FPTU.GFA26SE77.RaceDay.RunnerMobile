@@ -71,9 +71,8 @@ void main() {
       expect(JwtHelper.isRunner(runnerPayload4), isTrue);
     });
 
-    test('Strictly rejects non-runner roles (Admin, Organizer, etc.)', () {
+    test('Strictly rejects unsupported roles and role IDs alone', () {
       final adminPayload = {'role': 'Admin'};
-      final organizerPayload = {'role': 'Organizer'};
       final adminRoleId = {'roleId': '11111111-1111-1111-1111-111111111111'};
       final organizerRoleId = {
         'roleId': '33333333-3333-3333-3333-333333333333',
@@ -81,7 +80,6 @@ void main() {
       final unknownPayload = {'role': 'Guest'};
 
       expect(JwtHelper.isRunner(adminPayload), isFalse);
-      expect(JwtHelper.isRunner(organizerPayload), isFalse);
       expect(JwtHelper.isRunner(adminRoleId), isFalse);
       expect(JwtHelper.isRunner(organizerRoleId), isFalse);
       expect(JwtHelper.isRunner(unknownPayload), isFalse);
@@ -94,7 +92,6 @@ void main() {
       {'roleId': '22222222-2222-2222-2222-222222222222'},
       for (final role in [
         'Admin',
-        'Organizer',
         'Race-staff',
         'Photographer',
         'Manager',
@@ -110,6 +107,7 @@ void main() {
         'role': ['User', 'Race-staff'],
       },
       {'role': 'User', roleClaim: 'Manager'},
+      {'role': 'Organizer', roleClaim: 'Manager'},
       {
         'role': 'User',
         'roles': ['Photographer'],
@@ -130,7 +128,7 @@ void main() {
     );
   });
 
-  test('Accepts normalized User and Runner claims consistently', () {
+  test('Accepts normalized User, Runner and Organizer claims consistently', () {
     for (final payload in <Map<String, dynamic>>[
       {'role': 'User', roleClaim: 'User'},
       {'role': ' Runner '},
@@ -139,6 +137,11 @@ void main() {
         'roles': ['User', 'Runner'],
       },
       {'Role': 'USER'},
+      {'role': 'Organizer', roleClaim: 'Organizer'},
+      {'Role': ' organizer '},
+      {
+        'roles': ['User', 'Organizer'],
+      },
     ]) {
       expect(JwtHelper.isRunner(payload), isTrue, reason: '$payload');
       expect(
@@ -191,7 +194,23 @@ void main() {
   });
 
   test(
-    'User login works and a staff login clears the previous session',
+    'Organizer JWT restores a saved runner session after creating an event',
+    () async {
+      final session = AuthLocalDataSourceImpl();
+      final token = jwt({'role': 'Organizer', roleClaim: 'Organizer'});
+      await session.saveUser(
+        UserModel(username: 'runner1', role: 'User', token: token),
+      );
+      final restored = await session.getSavedUser();
+      expect(restored, isNotNull);
+      expect(restored!.isRunner, isTrue);
+      expect(restored.token, token);
+      expect(restored.id, 'runner-1');
+    },
+  );
+
+  test(
+    'Runner can log in again after becoming Organizer; staff remains rejected',
     () async {
       var role = 'User';
       final session = AuthLocalDataSourceImpl();
@@ -214,6 +233,12 @@ void main() {
       expect(user.username, 'runner1');
       expect(user.fullName, 'Nguyễn An');
       expect((await session.getSavedUser())!.isRunner, isTrue);
+      role = 'Organizer';
+      final organizer = await repo.login('runner1', 'password123');
+      expect(organizer.id, user.id);
+      expect(organizer.isRunner, isTrue);
+      expect(JwtHelper.decodePayload(organizer.token)['role'], 'Organizer');
+      expect((await session.getSavedUser())!.token, organizer.token);
       role = 'Race-staff';
       await expectLater(
         repo.login('staff', 'password123'),

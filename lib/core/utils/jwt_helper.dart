@@ -28,7 +28,7 @@ class JwtHelper {
     }
   }
 
-  /// Strictly verify if JWT payload corresponds to a Runner
+  /// Check access to the runner app, including users promoted to Organizer.
   static bool isRunner(Map<String, dynamic> payload) {
     // Check every supplied role claim so conflicting aliases cannot grant access.
     final roles = <dynamic>[];
@@ -52,7 +52,7 @@ class JwtHelper {
   }
 
   static bool isRunnerRole(String role) => switch (role.trim().toLowerCase()) {
-    'user' || 'runner' => true,
+    'user' || 'runner' || 'organizer' => true,
     _ => false,
   };
 }
