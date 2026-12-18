@@ -5,6 +5,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../widgets/login_error_banner.dart';
+import '../widgets/otp_code_input.dart';
 
 enum AccountAction { register, verify, forgot, reset, change }
 
@@ -269,18 +270,12 @@ class _AccountScreenState extends State<AccountScreen> {
                           field(current, 'Mật khẩu hiện tại', secret: true),
                         if (action == AccountAction.verify ||
                             action == AccountAction.reset)
-                          field(
-                            otp,
-                            'Mã OTP',
-                            keyboard: TextInputType.number,
-                            max: 6,
-                            formatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            validator: (v) =>
-                                RegExp(r'^\d{6}$').hasMatch(v ?? '')
-                                ? null
-                                : 'Nhập đủ 6 chữ số OTP.',
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: OtpCodeInput(
+                              controller: otp,
+                              enabled: !busy,
+                            ),
                           ),
                         if (newPassword) ...[
                           field(

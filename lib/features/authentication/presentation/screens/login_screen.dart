@@ -8,6 +8,8 @@ import '../../../home/presentation/screens/home_screen.dart';
 import '../controller/auth_controller.dart';
 import '../widgets/login_error_banner.dart';
 import 'account_screen.dart';
+import '../../../runner/data/ticket_claim_api.dart';
+import '../../../runner/presentation/screens/ticket_claim_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -25,6 +27,8 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
+    TicketClaimLinks.pending.addListener(_openPendingClaim);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingClaim());
     _controller.addListener(_onControllerUpdate);
   }
 
@@ -32,8 +36,19 @@ class _LoginScreenState extends State<LoginScreen> {
     if (mounted) setState(() {});
   }
 
+  void _openPendingClaim() {
+    final link = TicketClaimLinks.pending.value;
+    if (!mounted || link == null) return;
+    TicketClaimLinks.pending.value = null;
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => TicketClaimScreen(link: link)),
+    );
+  }
+
   @override
   void dispose() {
+    TicketClaimLinks.pending.removeListener(_openPendingClaim);
     _controller.removeListener(_onControllerUpdate);
     _controller.dispose();
     _usernameController.dispose();
@@ -196,6 +211,15 @@ class _LoginScreenState extends State<LoginScreen> {
                   TextButton(
                     onPressed: () => _openAccount(AccountAction.verify),
                     child: const Text('Xác thực email'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const TicketClaimScreen(),
+                      ),
+                    ),
+                    child: const Text('Nhận vé từ email'),
                   ),
                 ],
               ),

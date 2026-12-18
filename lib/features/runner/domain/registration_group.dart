@@ -8,6 +8,8 @@ class RegistrationGroup {
   String get eventName => data['eventName'] as String? ?? 'Giải chạy';
   String get status => data['status'] as String;
   double get totalAmount => (data['totalAmount'] as num).toDouble();
+  int get memberCount =>
+      (data['memberCount'] as num?)?.toInt() ?? members.length;
   String get currency => data['currency'] as String? ?? 'VND';
   DateTime? get heldUntil =>
       DateTime.tryParse(data['slotHeldUntilUtc']?.toString() ?? '');
@@ -27,9 +29,13 @@ String? validateGroupMembers(List<Json> members) {
     return 'Chỉ một người trong nhóm được đánh dấu là chính bạn.';
   }
   final ids = <String>{};
+  final emails = <String>{};
   for (var i = 0; i < members.length; i++) {
     final id = normalizeGroupIdNumber(members[i]['idNumber']?.toString() ?? '');
     if (id.isEmpty) return 'Vui lòng hoàn tất thông tin người ${i + 1}.';
+    final email = members[i]['email']?.toString().trim().toLowerCase() ?? '';
+    if (email.isEmpty) return 'Vui lòng nhập email riêng cho từng VĐV.';
+    if (!emails.add(email)) return 'Mỗi VĐV cần một email riêng trong nhóm.';
     if (!ids.add(id)) return 'CCCD của người ${i + 1} bị trùng trong nhóm.';
   }
   return null;

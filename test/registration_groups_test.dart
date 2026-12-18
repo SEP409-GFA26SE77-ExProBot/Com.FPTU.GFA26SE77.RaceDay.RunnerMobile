@@ -129,7 +129,12 @@ void main() {
       await api.checkout('g1', 'r1');
       expect(requests.last.url.path, '/api/v1/payment/checkout/group');
       expect(jsonDecode(requests.last.body)['groupId'], 'g1');
-      expect(Uri.parse(jsonDecode(requests.last.body)['returnUrl'] as String).queryParameters['registrationId'], 'r1');
+      expect(
+        Uri.parse(
+          jsonDecode(requests.last.body)['returnUrl'] as String,
+        ).queryParameters['registrationId'],
+        'r1',
+      );
       expect(
         jsonDecode(requests.last.body).containsKey('registrationId'),
         isFalse,
@@ -161,8 +166,8 @@ void main() {
     );
     expect(
       validateGroupMembers([
-        {'idNumber': '012.345-678901'},
-        {'idNumber': '012345678901'},
+        {'idNumber': '012.345-678901', 'email': 'a@example.com'},
+        {'idNumber': '012345678901', 'email': 'b@example.com'},
       ]),
       contains('trùng'),
     );

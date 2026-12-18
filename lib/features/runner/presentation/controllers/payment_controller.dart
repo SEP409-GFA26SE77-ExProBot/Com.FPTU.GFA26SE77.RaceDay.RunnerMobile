@@ -9,6 +9,7 @@ class PaymentController extends ChangeNotifier {
   final RunnerRepository repository;
   final String registrationId, userId;
   final RegistrationGroupsApi? groupsApi;
+  final String? groupId;
   RegistrationGroup? group;
   Registration? registration;
   RunnerPayment? payment;
@@ -19,6 +20,7 @@ class PaymentController extends ChangeNotifier {
     required this.registrationId,
     required this.userId,
     this.groupsApi,
+    this.groupId,
   });
   bool get orderPending =>
       registration?.eventCancelled != true &&
@@ -52,14 +54,27 @@ class PaymentController extends ChangeNotifier {
     super.dispose();
   }
 
+  Future<void> _readRegistration() async {
+    final id = groupId ?? group?.id;
+    if (id != null) {
+      if (groupsApi == null) throw StateError('Thiếu kết nối thanh toán nhóm.');
+      group = await groupsApi!.get(id);
+      registration = group!.members.firstWhere((r) => r.id == registrationId);
+    } else {
+      registration = await repository.registration(registrationId);
+      if (registration!.groupId != null) {
+        if (groupsApi == null) {
+          throw StateError('Thiếu kết nối thanh toán nhóm.');
+        }
+        group = await groupsApi!.get(registration!.groupId!);
+      }
+    }
+  }
+
   Future<void> _read({bool sync = true}) async {
     verified = false;
     var syncSucceeded = true;
-    registration = await repository.registration(registrationId);
-    if (registration!.groupId != null) {
-      if (groupsApi == null) throw StateError('Thiếu kết nối thanh toán nhóm.');
-      group = await groupsApi!.get(registration!.groupId!);
-    }
+    await _readRegistration();
     final history =
         (await repository.payments())
             .where(
@@ -86,8 +101,7 @@ class PaymentController extends ChangeNotifier {
         );
         payment = updated.firstOrNull?.withCheckoutData(payment) ?? payment;
       }
-      registration = await repository.registration(registrationId);
-      if (group != null) group = await groupsApi!.get(group!.id);
+      await _readRegistration();
     }
     verified = syncSucceeded;
     if (payment != null) {
@@ -119,8 +133,7 @@ class PaymentController extends ChangeNotifier {
             ? await repository.checkout(registrationId)
             : await groupsApi!.checkout(group!.id, registrationId);
         if (payment!.paid) {
-          registration = await repository.registration(registrationId);
-          if (group != null) group = await groupsApi!.get(group!.id);
+          await _readRegistration();
         }
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(recoveryKey, payment!.id);
@@ -183,7 +196,7 @@ class PaymentController extends ChangeNotifier {
           registration = await repository.cancel(registrationId);
         } else {
           group = await groupsApi!.cancel(group!.id);
-          registration = await repository.registration(registrationId);
+          await _readRegistration();
         }
         cancelled = true;
       }
@@ -214,7 +227,7 @@ class PaymentController extends ChangeNotifier {
       }
       if (group != null) group = await groupsApi!.get(group!.id);
       if (payment!.status != 'pending') {
-        registration = await repository.registration(registrationId);
+        await _readRegistration();
       }
       verified = true;
       error = null;

@@ -39,6 +39,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="raceday" android:host="payment-return" />
+                <data android:scheme="raceday" android:host="claim-ticket" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -52,6 +53,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="raceday.site" />
                 <data android:scheme="https" android:host="www.raceday.site" />
+                <data android:pathPrefix="/claim-ticket" />
                 <data android:pathPrefix="/results" />
                 <data android:pathPrefix="/photos" />
                 <data android:pathPrefix="/certificates" />

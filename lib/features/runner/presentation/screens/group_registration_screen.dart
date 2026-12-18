@@ -226,6 +226,7 @@ class _GroupRegistrationScreenState extends State<GroupRegistrationScreen> {
           registrationId: group.members.first.id,
           user: widget.user,
           groupsApi: api,
+          groupId: group.id,
         ),
       ),
     );
@@ -386,7 +387,7 @@ class _GroupRegistrationScreenState extends State<GroupRegistrationScreen> {
                         title: widget.race.name,
                         children: const [
                           Text(
-                            'Đăng ký từ 2–10 người, thanh toán chung bằng một mã QR. Mỗi người có vé và BIB riêng. Người đăng ký hộ không cần tài khoản.',
+                            'Đăng ký từ 2–10 người bằng email riêng, thanh toán một lần. Sau thanh toán, mỗi VĐV nhận link qua email để đăng nhập hoặc tạo tài khoản và nhận vé cá nhân.',
                           ),
                         ],
                       ),
