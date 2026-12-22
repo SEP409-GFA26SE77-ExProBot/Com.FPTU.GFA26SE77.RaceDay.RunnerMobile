@@ -62,6 +62,11 @@ class RunnerActivityApi {
   Future<dynamic> post(String path, Json body) =>
       client.post(url(path), token: token, body: body);
 
+  Future<Uint8List> kitPhoto(String registrationId) => client.imageBytes(
+    url('event/registrations/${Uri.encodeComponent(registrationId)}/kit/photo'),
+    token: token,
+  );
+
   Future<RunnerProfile> uploadAvatar(String name, Uint8List bytes) async =>
       RunnerProfile(
         Json.from(
