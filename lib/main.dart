@@ -9,6 +9,7 @@ import 'features/authentication/presentation/screens/login_screen.dart';
 import 'features/authentication/data/datasources/auth_local_data_source.dart';
 import 'core/network/api_client.dart';
 import 'features/runner/data/payment_callbacks.dart';
+import 'features/runner/data/ticket_claim_api.dart';
 import 'features/notifications/data/push_notifications.dart';
 import 'features/notifications/domain/runner_notification.dart';
 
@@ -55,11 +56,14 @@ class RunnerMobileApp extends StatefulWidget {
 
 class _RunnerMobileAppState extends State<RunnerMobileApp> {
   StreamSubscription<Uri>? links;
+  String? lastClaimLink;
+  DateTime? lastClaimAt;
   @override
   void initState() {
     super.initState();
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       links = AppLinks().uriLinkStream.listen((uri) {
+        if (_openClaimLink(uri)) return;
         final id = PaymentCallbacks.registrationFromLink(uri);
         if (id != null) {
           PaymentCallbacks.pendingReturn.value = id;
@@ -71,7 +75,28 @@ class _RunnerMobileAppState extends State<RunnerMobileApp> {
           }
         }
       }, onError: (Object e) => debugPrint('App link unavailable: $e'));
+      AppLinks().getInitialLink().then(
+        (uri) {
+          if (uri != null && mounted) _openClaimLink(uri);
+        },
+        onError: (Object e) {
+          debugPrint('Initial app link unavailable');
+        },
+      );
     }
+  }
+
+  bool _openClaimLink(Uri uri) {
+    if (ticketClaimTokenFromLink(uri.toString()) == null) return false;
+    if (lastClaimLink == uri.toString() &&
+        lastClaimAt != null &&
+        DateTime.now().difference(lastClaimAt!).inSeconds < 3) {
+      return true;
+    }
+    lastClaimLink = uri.toString();
+    lastClaimAt = DateTime.now();
+    TicketClaimLinks.pending.value = uri.toString();
+    return true;
   }
 
   @override

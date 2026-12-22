@@ -92,6 +92,13 @@ class Registration {
   String get distanceLabel => data['distanceLabel'] as String? ?? '';
   String get fullName => data['fullName'] as String? ?? '';
   bool get isProxy => data['isProxy'] == true;
+  bool get requiresTicketClaim => data['requiresTicketClaim'] == true;
+  bool get ticketSuspended => data['ticketSuspended'] == true;
+  DateTime? get claimedAt =>
+      DateTime.tryParse(data['claimedAtUtc']?.toString() ?? '');
+  DateTime? get kitCollectedAt =>
+      DateTime.tryParse(data['kitCollectedAtUtc']?.toString() ?? '');
+  String get email => data['email'] as String? ?? '';
   String? get groupId => data['groupId'] as String?;
   String? get bib => data['bibNumber'] as String?;
   String? get ticketCode => data['ticketCode'] as String?;
@@ -100,8 +107,13 @@ class Registration {
   String get currency => data['currency'] as String? ?? 'VND';
   DateTime? get checkedInAt =>
       DateTime.tryParse(data['checkedInAtUtc']?.toString() ?? '');
-  String? get qrJson =>
-      data['qrPayload'] is Map ? jsonEncode(data['qrPayload']) : null;
+  String? get qrJson {
+    final payload = data['qrPayload'];
+    if (payload is Map) return jsonEncode(payload);
+    if (payload is String && payload.trim().isNotEmpty) return payload;
+    return null;
+  }
+
   String? get raceStatus => data['raceStatus'] as String?;
   String get displayStatus =>
       ['confirmed', 'finished'].contains(status) &&
@@ -136,6 +148,9 @@ class Registration {
 
   bool get hasTicket =>
       ['confirmed', 'finished'].contains(status) &&
+      !eventCancelled &&
+      !ticketSuspended &&
+      (!requiresTicketClaim || claimedAt != null) &&
       (bib?.isNotEmpty ?? false) &&
       qrJson != null;
   String get statusLabel => registrationStatusLabel(displayStatus);

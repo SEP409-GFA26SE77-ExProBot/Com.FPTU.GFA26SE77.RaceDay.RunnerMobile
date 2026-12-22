@@ -37,6 +37,20 @@ class RegistrationGroupsApi {
         ),
       );
 
+  Future<List<RegistrationGroup>> managed() async {
+    final rows =
+        await client.get('$_base/event/registration-groups/mine', token: token)
+            as List;
+    return rows.map((row) => RegistrationGroup(Json.from(row as Map))).toList();
+  }
+
+  Future<void> resend(String groupId, String registrationId) async {
+    await client.post(
+      '$_base/event/registration-groups/${Uri.encodeComponent(groupId)}/members/${Uri.encodeComponent(registrationId)}/resend',
+      token: token,
+    );
+  }
+
   Future<RegistrationGroup> get(String id) async => RegistrationGroup(
     Map<String, dynamic>.from(
       await client.get(
@@ -56,7 +70,10 @@ class RegistrationGroupsApi {
   );
 
   Future<RunnerPayment> checkout(String groupId, String registrationId) async {
-    final callbacks = PaymentCallbacks.forRegistration(ApiEndpoints.baseUrl, registrationId);
+    final callbacks = PaymentCallbacks.forRegistration(
+      ApiEndpoints.baseUrl,
+      registrationId,
+    );
     return paymentFromJson(
       Map<String, dynamic>.from(
         await client.post(

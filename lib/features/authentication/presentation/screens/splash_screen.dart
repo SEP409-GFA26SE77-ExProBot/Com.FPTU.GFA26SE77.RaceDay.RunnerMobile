@@ -3,6 +3,8 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../controller/auth_controller.dart';
 import 'login_screen.dart';
+import '../../../runner/data/ticket_claim_api.dart';
+import '../../../runner/presentation/screens/ticket_claim_screen.dart';
 import '../../../home/presentation/screens/home_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -25,10 +27,7 @@ class _SplashScreenState extends State<SplashScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     );
-    _fadeAnim = CurvedAnimation(
-      parent: _animController,
-      curve: Curves.easeIn,
-    );
+    _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeIn);
     _animController.forward();
 
     _checkAuthAndNavigate();
@@ -42,6 +41,17 @@ class _SplashScreenState extends State<SplashScreen>
 
     if (!mounted) return;
 
+    final claimLink = TicketClaimLinks.pending.value;
+    if (claimLink != null) {
+      TicketClaimLinks.pending.value = null;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => TicketClaimScreen(user: user, link: claimLink),
+        ),
+      );
+      return;
+    }
     if (user != null && user.isRunner) {
       Navigator.pushReplacement(
         context,

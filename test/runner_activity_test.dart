@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:runner_mobile/features/authentication/presentation/widgets/otp_code_input.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
@@ -624,9 +625,18 @@ void main() {
       await tapText(tester, 'Tạo tài khoản');
       expect(requests.single.url.path, '/api/v1/iam/auth/register');
       expect(find.text('Xác thực email'), findsWidgets);
-      expect(input('Mã OTP'), findsOneWidget);
+      expect(find.byType(OtpCodeInput), findsOneWidget);
       expect(jsonDecode(requests.single.body)['email'], 'runner@example.com');
-      await fill(tester, 'Mã OTP', '123456');
+      await tester.enterText(
+        find
+            .descendant(
+              of: find.byType(OtpCodeInput),
+              matching: find.byType(TextField),
+            )
+            .first,
+        '123456',
+      );
+      await tester.pump();
       await tapText(tester, 'Xác thực email');
       expect(requests.last.url.path, '/api/v1/iam/auth/verify-email');
       expect(jsonDecode(requests.last.body), {
@@ -635,7 +645,7 @@ void main() {
       });
       expect(find.text('OTP không đúng'), findsOneWidget);
       expect(
-        tester.widget<TextField>(input('Mã OTP')).controller!.text,
+        tester.widget<OtpCodeInput>(find.byType(OtpCodeInput)).controller.text,
         '123456',
       );
     },
@@ -683,7 +693,16 @@ void main() {
       );
       await fill(tester, 'Email', 'runner@example.com');
       await tapText(tester, 'Quên mật khẩu');
-      await fill(tester, 'Mã OTP', '123456');
+      await tester.enterText(
+        find
+            .descendant(
+              of: find.byType(OtpCodeInput),
+              matching: find.byType(TextField),
+            )
+            .first,
+        '123456',
+      );
+      await tester.pump();
       await fill(tester, 'Mật khẩu mới', 'Password123');
       await fill(tester, 'Xác nhận mật khẩu', 'Password123');
       await tapText(tester, 'Đặt lại mật khẩu');
@@ -697,7 +716,7 @@ void main() {
         'runner@example.com',
       );
       expect(
-        tester.widget<TextField>(input('Mã OTP')).controller!.text,
+        tester.widget<OtpCodeInput>(find.byType(OtpCodeInput)).controller.text,
         '123456',
       );
     },

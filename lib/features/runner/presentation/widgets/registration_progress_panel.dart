@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import '../../data/runner_activity_api.dart';
 import '../../domain/race_progress.dart';
@@ -43,6 +45,45 @@ class RegistrationProgressPanel extends StatelessWidget {
     }
   }
 
+  Future<void> _viewKitPhoto(BuildContext context) {
+    final image = api.kitPhoto(registration.id);
+    return showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Ảnh xác nhận nhận kit'),
+        content: SizedBox(
+          width: 450,
+          child: FutureBuilder<Uint8List>(
+            future: image,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return const Text('Không tải được ảnh. Hãy đóng rồi thử lại.');
+              }
+              if (snapshot.data case final bytes?) {
+                return Image.memory(
+                  bytes,
+                  fit: BoxFit.contain,
+                  semanticLabel: 'Ảnh xác nhận nhận kit',
+                  errorBuilder: (_, _, _) => const Text('Không mở được ảnh.'),
+                );
+              }
+              return const SizedBox(
+                height: 100,
+                child: Center(child: CircularProgressIndicator()),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Đóng'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = registration.data;
@@ -73,13 +114,17 @@ class RegistrationProgressPanel extends StatelessWidget {
                   ? null
                   : Text(localTime(DateTime.tryParse(step.at!))),
             ),
+        if (registration.kitCollectedAt != null)
+          infoLine('Đã nhận kit', localTime(registration.kitCollectedAt)),
+        if (data['hasKitPhoto'] == true)
+          OutlinedButton.icon(
+            onPressed: () => _viewKitPhoto(context),
+            icon: const Icon(Icons.photo_outlined),
+            label: const Text('Xem ảnh xác nhận'),
+          ),
         if (!stopped && registration.status == 'confirmed') ...[
-          if (data['kitCollectedAtUtc'] != null)
-            infoLine(
-              'Đã nhận kit',
-              localTime(DateTime.tryParse('${data['kitCollectedAtUtc']}')),
-            )
-          else if (registration.checkedInAt != null)
+          if (registration.kitCollectedAt == null &&
+              registration.checkedInAt != null)
             const Text('Đã check-in · chờ nhận kit'),
           if (data['kitNotReceivedReportedAtUtc'] != null &&
               (registration.raceStatus ?? 'not_started') == 'not_started')

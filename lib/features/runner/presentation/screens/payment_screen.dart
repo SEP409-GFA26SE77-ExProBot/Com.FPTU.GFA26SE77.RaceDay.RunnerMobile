@@ -9,6 +9,7 @@ import '../../data/registration_groups_api.dart';
 import '../controllers/payment_controller.dart';
 import '../widgets/runner_widgets.dart';
 import 'registration_detail_screen.dart';
+import 'managed_groups_screen.dart';
 
 enum PaymentOutcome { paid, cancelled }
 
@@ -17,12 +18,14 @@ class PaymentScreen extends StatefulWidget {
   final String registrationId;
   final UserEntity user;
   final RegistrationGroupsApi? groupsApi;
+  final String? groupId;
   const PaymentScreen({
     super.key,
     required this.repository,
     required this.registrationId,
     required this.user,
     this.groupsApi,
+    this.groupId,
   });
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
@@ -40,6 +43,7 @@ class _PaymentScreenState extends State<PaymentScreen>
       repository: widget.repository,
       registrationId: widget.registrationId,
       userId: widget.user.id ?? widget.user.username,
+      groupId: widget.groupId,
       groupsApi:
           widget.groupsApi ?? RegistrationGroupsApi(token: widget.user.token),
     )..addListener(_changed);
@@ -295,8 +299,12 @@ class _PaymentScreenState extends State<PaymentScreen>
                           subtitle: Text(
                             '${member.distanceLabel} · ${member.isProxy ? "Đăng ký hộ" : "Chính bạn"}\n${member.statusLabel}${member.bib == null ? "" : " · BIB ${member.bib}"}',
                           ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: member.status == 'pending_payment'
+                          trailing: member.requiresTicketClaim
+                              ? null
+                              : const Icon(Icons.chevron_right),
+                          onTap:
+                              member.status == 'pending_payment' ||
+                                  member.requiresTicketClaim
                               ? null
                               : () async {
                                   await Navigator.push(
@@ -312,6 +320,27 @@ class _PaymentScreenState extends State<PaymentScreen>
                                   if (mounted) controller.refresh();
                                 },
                         ),
+                      if (controller.group!.members.any(
+                        (m) => m.requiresTicketClaim,
+                      )) ...[
+                        const RunnerNotice(
+                          'Mỗi VĐV nhận link qua email để nhận vé trong tài khoản cá nhân.',
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ManagedGroupsScreen(
+                                user: widget.user,
+                                repository: widget.repository,
+                                api: widget.groupsApi,
+                              ),
+                            ),
+                          ),
+                          icon: const Icon(Icons.groups_outlined),
+                          label: const Text('Nhóm tôi quản lý'),
+                        ),
+                      ],
                     ],
                   ),
                 ],
@@ -319,7 +348,7 @@ class _PaymentScreenState extends State<PaymentScreen>
                   const RunnerNotice(
                     'Đã nhận thanh toán, đăng ký đang cần xử lý. Vui lòng liên hệ Ban tổ chức và cung cấp mã đăng ký.',
                   ),
-                if (r.eventCancelled) ...[
+                if (r.eventCancelled && !r.requiresTicketClaim) ...[
                   const RunnerNotice(
                     'Giải đã bị BTC hủy. Xem chi tiết vé để theo dõi hoàn tiền.',
                   ),
@@ -341,7 +370,9 @@ class _PaymentScreenState extends State<PaymentScreen>
                   const RunnerNotice(
                     'Đã thanh toán — chờ BTC duyệt hồ sơ. BIB và QR sẽ xuất hiện sau khi được duyệt.',
                   ),
-                if (!r.eventCancelled && r.status == 'confirmed')
+                if (!r.eventCancelled &&
+                    r.status == 'confirmed' &&
+                    !r.requiresTicketClaim)
                   const RunnerNotice(
                     'Vé đã sẵn sàng. Xem BIB và QR trong chi tiết đăng ký.',
                   ),

@@ -7,6 +7,8 @@ import '../../domain/ticket_entries.dart';
 import '../widgets/runner_widgets.dart';
 import '../widgets/group_ticket_card.dart';
 import 'registration_detail_screen.dart';
+import 'managed_groups_screen.dart';
+import 'ticket_claim_screen.dart';
 
 class RegistrationListScreen extends StatefulWidget {
   final UserEntity user;
@@ -100,11 +102,44 @@ class _RegistrationListScreenState extends State<RegistrationListScreen>
             children: [
               if (error != null) RunnerNotice(error!, onRetry: _load),
               Text(
-                'Đăng ký của tôi',
+                'Vé của tôi',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   color: AppColors.textPrimary,
                   fontWeight: FontWeight.w800,
                 ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ManagedGroupsScreen(
+                            user: widget.user,
+                            repository: widget.repository,
+                          ),
+                        ),
+                      );
+                      if (mounted) _load();
+                    },
+                    icon: const Icon(Icons.groups_outlined),
+                    label: const Text('Nhóm tôi quản lý'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => TicketClaimScreen(user: widget.user),
+                      ),
+                    ),
+                    icon: const Icon(Icons.mark_email_read_outlined),
+                    label: const Text('Nhận vé từ email'),
+                  ),
+                ],
               ),
               const SizedBox(height: 14),
               DropdownButtonFormField<String>(

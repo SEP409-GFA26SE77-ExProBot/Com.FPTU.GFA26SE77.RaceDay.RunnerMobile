@@ -8,6 +8,8 @@ import '../../../authentication/presentation/controller/auth_controller.dart';
 import '../../../authentication/presentation/screens/login_screen.dart';
 import '../../../runner/data/runner_repository_impl.dart';
 import '../../../runner/data/payment_callbacks.dart';
+import '../../../runner/data/ticket_claim_api.dart';
+import '../../../runner/presentation/screens/ticket_claim_screen.dart';
 import '../../../runner/presentation/screens/registration_detail_screen.dart';
 import '../../../runner/domain/runner_repository.dart';
 import '../../../runner/presentation/screens/event_detail_screen.dart';
@@ -57,6 +59,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    TicketClaimLinks.pending.addListener(_openPendingClaim);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingClaim());
     WidgetsBinding.instance.addObserver(this);
     controller = widget.controller ?? HomeController(token: widget.user.token);
     repository =
@@ -169,8 +173,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (mounted) setState(() {});
   }
 
+  void _openPendingClaim() {
+    final link = TicketClaimLinks.pending.value;
+    if (!mounted || link == null) return;
+    TicketClaimLinks.pending.value = null;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TicketClaimScreen(user: widget.user, link: link),
+      ),
+    );
+  }
+
   @override
   void dispose() {
+    TicketClaimLinks.pending.removeListener(_openPendingClaim);
     WidgetsBinding.instance.removeObserver(this);
     PaymentCallbacks.pendingReturn.removeListener(_paymentReturn);
     controller.removeListener(_changed);
