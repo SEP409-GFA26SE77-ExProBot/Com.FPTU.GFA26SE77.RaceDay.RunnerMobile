@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_strings.dart';
+import '../../../../shared/widgets/brand_logo.dart';
 import '../controller/auth_controller.dart';
 import 'login_screen.dart';
 import '../../../runner/data/ticket_claim_api.dart';
@@ -135,11 +136,7 @@ class _SplashScreenState extends State<SplashScreen>
                           ],
                         ),
                         child: const Center(
-                          child: Icon(
-                            Icons.directions_run_rounded,
-                            size: 52,
-                            color: AppColors.primary,
-                          ),
+                          child: BrandLogo(iconSize: 45, showText: false),
                         ),
                       ),
                       const SizedBox(height: 24),
@@ -162,7 +159,7 @@ class _SplashScreenState extends State<SplashScreen>
                               style: TextStyle(
                                 fontSize: 32,
                                 fontWeight: FontWeight.w800,
-                                color: AppColors.primary,
+                                color: Color(0xFFC8401A),
                                 letterSpacing: -0.5,
                               ),
                             ),
