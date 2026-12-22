@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/constants/app_colors.dart';
 
 class BrandLogo extends StatelessWidget {
   final double iconSize;
@@ -17,11 +18,20 @@ class BrandLogo extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Image.asset(
-          'assets/icons/raceday-mark.png',
+        Container(
           width: iconSize * 1.6,
           height: iconSize * 1.6,
-          semanticLabel: 'RaceDay',
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.primaryLight,
+          ),
+          child: Center(
+            child: Icon(
+              Icons.directions_run_rounded,
+              size: iconSize,
+              color: AppColors.primary,
+            ),
+          ),
         ),
         if (showText) ...[
           const SizedBox(width: 8),
@@ -42,7 +52,7 @@ class BrandLogo extends StatelessWidget {
                   style: TextStyle(
                     fontSize: fontSize,
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFFC8401A),
+                    color: AppColors.primary,
                     letterSpacing: -0.5,
                   ),
                 ),
