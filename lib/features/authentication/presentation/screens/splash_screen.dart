@@ -125,10 +125,14 @@ class _SplashScreenState extends State<SplashScreen>
                           ],
                         ),
                         child: const Center(
-                          child: Icon(
-                            Icons.directions_run_rounded,
-                            size: 52,
+                          child: Image(
+                            image: AssetImage(
+                              'assets/images/raceday_mark.png',
+                            ),
+                            width: 56,
+                            height: 56,
                             color: AppColors.primary,
+                            excludeFromSemantics: true,
                           ),
                         ),
                       ),
