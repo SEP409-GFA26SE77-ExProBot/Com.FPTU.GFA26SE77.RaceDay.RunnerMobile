@@ -110,7 +110,7 @@ class _RunnerMobileAppState extends State<RunnerMobileApp> {
     return MaterialApp(
       navigatorKey: navigatorKey,
       scaffoldMessengerKey: messengerKey,
-      title: 'RaceDay Runner',
+      title: 'RaceDay',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       home: const SplashScreen(),
