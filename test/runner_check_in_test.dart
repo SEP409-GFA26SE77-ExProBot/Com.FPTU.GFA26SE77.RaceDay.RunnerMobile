@@ -51,6 +51,18 @@ Future<void> _open(WidgetTester tester, _Repository repo) async {
 }
 
 void main() {
+  test('Email and ordinary tickets read the same check-in timestamp', () {
+    for (final emailTicket in [false, true]) {
+      final registration = Registration({
+        'id': 'r1',
+        'status': 'confirmed',
+        'requiresTicketClaim': emailTicket,
+        'checkedInAtUtc': '2026-12-22T02:00:00Z',
+      });
+      expect(registration.checkedInAt, DateTime.utc(2026, 12, 22, 2));
+    }
+  });
+
   testWidgets(
     'confirmed ticket updates check-in and stops polling after success',
     (tester) async {
