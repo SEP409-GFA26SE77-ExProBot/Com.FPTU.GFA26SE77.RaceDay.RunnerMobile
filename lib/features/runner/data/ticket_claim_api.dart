@@ -31,10 +31,22 @@ class TicketClaimApi {
   Future<Json> context(String token) async => Json.from(
     await client.post('$_base/context', body: {'token': token}) as Map,
   );
-  Future<void> register(String token, String username, String password) async {
+  Future<void> register(
+    String token,
+    String username,
+    String password, {
+    String? fullName,
+    String? phone,
+  }) async {
     await client.post(
       '$_base/register',
-      body: {'token': token, 'username': username, 'password': password},
+      body: {
+        'token': token,
+        'username': username,
+        'password': password,
+        'fullName': ?fullName,
+        'phone': ?phone,
+      },
     );
   }
 
