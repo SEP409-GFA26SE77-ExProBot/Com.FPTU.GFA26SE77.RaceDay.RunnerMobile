@@ -173,6 +173,21 @@ void main() {
     );
     expect(
       validateGroupMembers([
+        {
+          'idNumber': '1',
+          'email': 'a@example.com',
+          'medicalCodes': ['none'],
+        },
+        {
+          'idNumber': '2',
+          'email': 'b@example.com',
+          'medicalCodes': ['injury'],
+        },
+      ]),
+      startsWith('Người 2: Không đủ điều kiện'),
+    );
+    expect(
+      validateGroupMembers([
         {'idNumber': '1', 'isSelf': true},
         {'idNumber': '2', 'isSelf': true},
       ]),

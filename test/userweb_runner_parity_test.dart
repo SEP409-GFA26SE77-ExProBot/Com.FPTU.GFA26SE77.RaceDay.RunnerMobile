@@ -9,6 +9,7 @@ import 'package:runner_mobile/features/runner/domain/registration_form_values.da
 import 'package:runner_mobile/features/runner/domain/registration_validation.dart';
 import 'package:runner_mobile/features/runner/presentation/controllers/payment_controller.dart';
 import 'package:runner_mobile/features/runner/presentation/screens/registration_form_screen.dart';
+import 'package:runner_mobile/features/runner/presentation/widgets/pledge_widgets.dart';
 import 'package:runner_mobile/features/runner/presentation/screens/registration_detail_screen.dart';
 import 'package:runner_mobile/features/authentication/domain/entities/user_entity.dart';
 import 'support/fake_runner_repository.dart';
@@ -357,7 +358,7 @@ void main() {
   );
 
   test(
-    'medical none is exclusive; other conditions require a valid certificate',
+    'medical none is exclusive; any declared condition is refused at once',
     () {
       expect(toggleMedical(['none'], 'injury'), ['injury']);
       expect(toggleMedical(['injury', 'respiratory'], 'none'), ['none']);
@@ -365,8 +366,13 @@ void main() {
         ...validForm(),
         'medicalCodes': ['injury'],
       };
-      expect(validateRunnerStep(2, data), contains('healthCert'));
-      expect(validateRunnerStep(2, data, hasCertificate: true), isEmpty);
+      expect(validateRunnerStep(2, data), {
+        'medicalCodes': medicalRefusedMessage,
+      });
+      for (final code in medicalOptions.keys) {
+        expect(hasMedicalCondition([code]), code != 'none', reason: code);
+      }
+      expect(validateRunnerStep(2, validForm()), isEmpty);
       expect(validateHealthFile('cert.PDF', 5 * 1024 * 1024), isNull);
       expect(validateHealthFile('cert.pdf', 5 * 1024 * 1024 + 1), isNotNull);
       expect(validateHealthFile('cert.exe', 200), isNotNull);
@@ -514,6 +520,10 @@ void main() {
       };
     await openForm(tester, repo, rejected: true);
     await tapVisible(tester, find.byKey(const Key('form-next')));
+    // Nộp lại phải tự xác nhận lại, không được tích sẵn.
+    await tapVisible(tester, find.byKey(const Key('form-next')));
+    expect(repo.resubmitCalls, 0);
+    await tapVisible(tester, find.byKey(const Key('liability')));
     await tapVisible(tester, find.byKey(const Key('form-next')));
     expect(repo.status, 'pending_approval');
     expect(repo.checkoutCalls, 0);
@@ -524,6 +534,64 @@ void main() {
     expect(repo.createdBody!['medicalCodes'], ['none']);
     expect(find.byType(RegistrationDetailScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('declared illness blocks the medical step until it is removed', (
+    tester,
+  ) async {
+    final repo = FakeRunnerRepository()..hasRegistration = false;
+    await const RegistrationDraftStore('u1', 'e1').save(validForm());
+    await openForm(tester, repo);
+    await tapVisible(tester, find.byKey(const Key('form-next')));
+    await tapVisible(tester, find.byKey(const Key('form-next')));
+    FilledButton next() =>
+        tester.widget<FilledButton>(find.byKey(const Key('form-next')));
+    expect(find.byType(HealthPledge), findsOneWidget);
+    expect(find.byType(MedicalRefusalNotice), findsNothing);
+    expect(next().onPressed, isNotNull);
+
+    final injury = find.text(medicalOptions['injury']!);
+    await tapVisible(tester, injury);
+    expect(find.text('Không đủ điều kiện đăng ký'), findsOneWidget);
+    expect(find.byKey(const Key('health-file')), findsNothing);
+    expect(next().onPressed, isNull);
+
+    await tapVisible(tester, injury);
+    await tapVisible(tester, find.text(medicalOptions['none']!));
+    expect(find.byType(MedicalRefusalNotice), findsNothing);
+    expect(next().onPressed, isNotNull);
+    expect(repo.createCalls, 0);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('group member with an illness cannot be saved', (tester) async {
+    final repo = FakeRunnerRepository();
+    final race = await repo.event('e1');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RegistrationFormScreen(
+          race: race,
+          user: runner,
+          repository: repo,
+          groupMember: {
+            ...validForm(),
+            'isSelf': false,
+            'medicalCodes': ['cardiovascular'],
+          },
+          memberNumber: 2,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.byKey(const Key('form-next')));
+    expect(find.textContaining('đồng ý cho khai báo hộ'), findsOneWidget);
+    expect(find.byType(MedicalRefusalNotice), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byKey(const Key('form-next'))).onPressed,
+      isNull,
+    );
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

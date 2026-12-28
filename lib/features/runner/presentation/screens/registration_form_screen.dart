@@ -13,6 +13,7 @@ import '../../domain/registration_form_values.dart';
 import '../../domain/registration_validation.dart';
 import '../widgets/runner_widgets.dart';
 import '../widgets/event_runner_info.dart';
+import '../widgets/pledge_widgets.dart';
 import '../widgets/runner_terms_links.dart';
 import '../../data/runner_activity_api.dart';
 import 'payment_screen.dart';
@@ -25,6 +26,7 @@ class RegistrationFormScreen extends StatefulWidget {
   final Registration? existing, resumeRegistration;
   final Json? groupMember;
   final int? memberNumber;
+  final RunnerActivityApi? activityApi;
   const RegistrationFormScreen({
     super.key,
     required this.race,
@@ -35,6 +37,7 @@ class RegistrationFormScreen extends StatefulWidget {
     this.resumeRegistration,
     this.groupMember,
     this.memberNumber,
+    this.activityApi,
   });
   @override
   State<RegistrationFormScreen> createState() => _RegistrationFormScreenState();
@@ -64,6 +67,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     widget.user.id ?? widget.user.username,
     widget.race.id,
   );
+  late final activityApi =
+      widget.activityApi ?? RunnerActivityApi(token: widget.user.token);
   final scroll = ScrollController();
   List<String> medical = [];
   Map<String, String> errors = {};
@@ -83,6 +88,22 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       terms = false,
       uncertain = false;
   int step = 0;
+
+  /// Size áo của giải; null khi đang tải.
+  List<String>? eventSizes;
+  List<String> get shirtSizeOptions {
+    // Đơn đã lưu được giữ size cũ dù BTC đã bỏ size đó.
+    final saved = (widget.existing ?? pending)?.data['shirtSize'] as String?;
+    final sizes = eventSizes ?? [?shirtSize];
+    return [
+      if (saved != null && saved.isNotEmpty && !sizes.contains(saved)) saved,
+      ...sizes,
+    ];
+  }
+
+  /// Bản nháp có thể còn size BTC đã bỏ: coi như chưa chọn.
+  String? get selectedShirtSize =>
+      shirtSizeOptions.contains(shirtSize) ? shirtSize : null;
   RaceDistance? get distance =>
       widget.race.distances.where((d) => d.id == distanceId).firstOrNull;
   bool get resubmitting => widget.existing != null;
@@ -91,10 +112,28 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   bool get editingEnabled => !busy && !reviewingPending;
   bool registrationCheckFailed = false;
 
+  /// Đơn đã tạo từ trước vẫn thanh toán tiếp như cũ; chỉ chặn khi đang khai mới hoặc nộp lại.
+  bool get refused => !reviewingPending && hasMedicalCondition(medical);
+  bool get isProxy => editingMember
+      ? (widget.groupMember?['isSelf'] != true)
+      : (widget.existing?.isProxy ?? false);
+
   @override
   void initState() {
     super.initState();
     _prefill();
+    _loadShirtSizes();
+  }
+
+  Future<void> _loadShirtSizes() async {
+    List<String> sizes;
+    try {
+      sizes = eventShirtSizes(await activityApi.apparel(widget.race.id));
+    } catch (_) {
+      // Vẫn cho đăng ký; máy chủ kiểm tra lại size khi nhận đơn.
+      sizes = defaultShirtSizes;
+    }
+    if (mounted) setState(() => eventSizes = sizes);
   }
 
   Future<void> _prefill() async {
@@ -157,7 +196,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           widget.distance?.id;
       if (distance == null) distanceId = null;
       if (resubmitting) {
-        liability = true;
+        // Nội dung xác nhận đã đổi, VĐV phải tự tích lại.
+        liability = false;
         step = 1;
       }
     } catch (e) {
@@ -180,9 +220,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     blood = bloodOptions.contains(data['bloodType'])
         ? data['bloodType'] as String
         : null;
-    shirtSize = shirtSizes.contains(data['shirtSize'])
-        ? data['shirtSize'] as String
-        : null;
+    final savedSize = data['shirtSize']?.toString() ?? '';
+    shirtSize = savedSize.isEmpty ? null : savedSize;
     relation = emergencyRelations.contains(data['emergencyRelation'])
         ? data['emergencyRelation'] as String
         : null;
@@ -198,7 +237,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     for (final key in fields.keys) key: fields[key]!.text.trim(),
     'gender': gender,
     'bloodType': blood,
-    'shirtSize': shirtSize,
+    'shirtSize': selectedShirtSize,
     'emergencyRelation': relation,
     'medicalCodes': medical,
     'healthCertUrl': certUrl,
@@ -236,11 +275,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   }
 
   bool _validate(int at) {
-    final found = validateRunnerStep(
-      at,
-      _data(),
-      hasCertificate: certBytes != null || (certUrl?.isNotEmpty ?? false),
-    );
+    final found = validateRunnerStep(at, _data());
     if (found.isEmpty) return true;
     setState(() {
       step = at;
@@ -583,6 +618,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     ValueChanged<String?> change, {
     Map<String, String>? display,
     bool allowEmpty = false,
+    bool enabled = true,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 14),
     child: DropdownButtonFormField<String>(
@@ -600,7 +636,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           (o) => DropdownMenuItem(value: o, child: Text(display?[o] ?? o)),
         ),
       ],
-      onChanged: !editingEnabled
+      onChanged: !editingEnabled || !enabled
           ? null
           : (v) => setState(() {
               change(v == '' ? null : v);
@@ -717,17 +753,15 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           RunnerPanel(
             title: 'Thông tin bổ sung',
             children: [
-              RaceKitLink(
-                eventId: widget.race.id,
-                api: RunnerActivityApi(token: widget.user.token),
-              ),
+              RaceKitLink(eventId: widget.race.id, api: activityApi),
               _dropdown(
                 'shirtSize',
                 'Size áo (tùy chọn)',
-                shirtSize,
-                shirtSizes,
+                selectedShirtSize,
+                shirtSizeOptions,
                 (v) => shirtSize = v,
                 allowEmpty: true,
+                enabled: eventSizes != null,
               ),
               if (!editingMember) _field('bibName'),
             ],
@@ -742,6 +776,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           RunnerPanel(
             title: 'Thông tin y tế',
             children: [
+              HealthPledge(isProxy: isProxy),
               _dropdown(
                 'bloodType',
                 'Nhóm máu *',
@@ -752,6 +787,10 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
               const Text(
                 'Bệnh lý / tình trạng sức khỏe *',
                 style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const Text(
+                'Chọn tất cả mục đang mắc. Có bất kỳ bệnh lý nào sẽ không được đăng ký.',
+                style: TextStyle(fontSize: 12),
               ),
               for (final code in [
                 'none',
@@ -770,25 +809,25 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                           errors.remove('medicalCodes');
                         }),
                 ),
-              _error('medicalCodes'),
-              const Divider(),
-              Text(
-                medical.length == 1 && medical.first == 'none'
-                    ? 'Phiếu khám sức khỏe (tùy chọn)'
-                    : 'Phiếu khám sức khỏe *',
-              ),
-              const Text(
-                'PDF, JPG, PNG · Tối đa 5MB',
-                style: TextStyle(fontSize: 12),
-              ),
-              if (certName != null) Text(certName!),
-              OutlinedButton.icon(
-                key: const Key('health-file'),
-                onPressed: editingEnabled ? _chooseFile : null,
-                icon: const Icon(Icons.attach_file),
-                label: Text(certName == null ? 'Chọn file' : 'Đổi file'),
-              ),
-              _error('healthCert'),
+              if (!refused) _error('medicalCodes'),
+              if (refused)
+                MedicalRefusalNotice(medical, inGroup: editingMember)
+              else if (!editingMember) ...[
+                const Divider(),
+                const Text('Phiếu khám sức khỏe (tùy chọn)'),
+                const Text(
+                  'PDF, JPG, PNG · Tối đa 5MB',
+                  style: TextStyle(fontSize: 12),
+                ),
+                if (certName != null) Text(certName!),
+                OutlinedButton.icon(
+                  key: const Key('health-file'),
+                  onPressed: editingEnabled ? _chooseFile : null,
+                  icon: const Icon(Icons.attach_file),
+                  label: Text(certName == null ? 'Chọn file' : 'Đổi file'),
+                ),
+                _error('healthCert'),
+              ],
             ],
           ),
           RunnerPanel(
@@ -810,20 +849,17 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
               title: 'Điều khoản trách nhiệm',
               children: [
                 const RunnerTermsLinks(),
-                CheckboxListTile(
+                PledgeCheckbox(
                   key: const Key('liability'),
-                  contentPadding: EdgeInsets.zero,
                   value: liability,
-                  controlAffinity: ListTileControlAffinity.leading,
+                  invalid: errors['liabilityAccepted'] != null,
+                  pledge: liabilityPledge(isProxy: isProxy),
                   onChanged: !editingEnabled
                       ? null
                       : (v) => setState(() {
                           liability = v ?? false;
                           errors.remove('liabilityAccepted');
                         }),
-                  title: const Text(
-                    'Tôi chấp nhận điều khoản trách nhiệm, hiểu rủi ro khi tham gia giải chạy và xác nhận đủ sức khỏe để thi đấu. *',
-                  ),
                 ),
                 _error('liabilityAccepted'),
               ],
@@ -849,20 +885,17 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                   : 'Giá tham khảo. Sau khi bấm Thanh toán, hệ thống tạo đơn và mở mã QR với số tiền đã chốt.',
             ),
             if (!reviewingPending)
-              CheckboxListTile(
+              PledgeCheckbox(
                 key: const Key('payment-terms'),
-                contentPadding: EdgeInsets.zero,
                 value: terms,
-                controlAffinity: ListTileControlAffinity.leading,
+                invalid: errors['paymentTermsAccepted'] != null,
+                pledge: paymentPledge,
                 onChanged: !editingEnabled
                     ? null
                     : (v) => setState(() {
                         terms = v ?? false;
                         errors.remove('paymentTermsAccepted');
                       }),
-                title: const Text(
-                  'Tôi đã đọc, hiểu và chấp nhận quy định sự kiện cùng điều khoản thanh toán của RaceDay. *',
-                ),
               ),
             if (!reviewingPending) _error('paymentTermsAccepted'),
           ],
@@ -883,7 +916,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
               'Giới tính',
               {'Male': 'Nam', 'Female': 'Nữ', 'Other': 'Khác'}[gender],
             ),
-            infoLine('Size áo', shirtSize),
+            infoLine('Size áo', selectedShirtSize),
             infoLine('Nhóm máu', blood),
             infoLine('Mối quan hệ', relation),
             infoLine(
@@ -983,7 +1016,10 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                           key: Key(
                             reviewingPending ? 'resume-payment' : 'form-next',
                           ),
-                          onPressed: busy || registrationCheckFailed
+                          onPressed:
+                              busy ||
+                                  registrationCheckFailed ||
+                                  (step == 2 && refused)
                               ? null
                               : reviewingPending
                               ? _continuePayment

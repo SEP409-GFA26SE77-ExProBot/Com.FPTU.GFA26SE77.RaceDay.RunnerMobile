@@ -146,6 +146,10 @@ class Registration {
         _finishAt != null;
   }
 
+  /// Vé đã duyệt nhưng chưa có QR: VĐV phải bấm «Tôi muốn check-in».
+  bool get canActivateTicket =>
+      data['canActivateTicket'] == true && !eventCancelled && !ticketSuspended;
+
   bool get hasTicket =>
       ['confirmed', 'finished'].contains(status) &&
       !eventCancelled &&

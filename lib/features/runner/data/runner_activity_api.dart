@@ -263,6 +263,14 @@ class RunnerActivityApi {
     await post('event/${Uri.encodeComponent(eventId)}/reports', body);
   }
 
+  /// VĐV bấm «Tôi muốn check-in»: máy chủ sinh QR check-in và trả lại vé kèm qrPayload.
+  Future<Json> activateTicket(String registrationId) async => Json.from(
+    await post(
+      'event/registrations/${Uri.encodeComponent(registrationId)}/activate-ticket',
+      const {},
+    ),
+  );
+
   Future<Json> reportKitNotReceived(
     String registrationId,
     String note,

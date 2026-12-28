@@ -55,6 +55,7 @@ double? groupTicketTotal(List<Registration> members) {
 String? ticketActionNeeded(Registration r) {
   if (r.eventCancelled) return null;
   if (r.status == 'rejected') return 'Hồ sơ bị từ chối';
+  if (r.canActivateTicket) return 'Bấm «Tôi muốn check-in» để hiện QR';
   final prize = r.data['prize'] as Map?;
   if (prize?['status'] == 'notified' &&
       prize?['canSubmitBankAccount'] == true &&
