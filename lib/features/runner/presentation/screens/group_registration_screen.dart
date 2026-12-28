@@ -9,6 +9,7 @@ import '../../domain/registration_group.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
 import '../widgets/runner_widgets.dart';
+import '../widgets/pledge_widgets.dart';
 import '../widgets/runner_terms_links.dart';
 import 'payment_screen.dart';
 import 'registration_form_screen.dart';
@@ -548,25 +549,19 @@ class _GroupRegistrationScreenState extends State<GroupRegistrationScreen> {
                           title: 'Xác nhận đăng ký nhóm',
                           children: [
                             const RunnerTermsLinks(),
-                            CheckboxListTile(
+                            PledgeCheckbox(
                               key: const Key('group-liability'),
-                              contentPadding: EdgeInsets.zero,
                               value: liability,
-                              title: const Text(
-                                'Tôi chấp nhận điều khoản trách nhiệm và xác nhận thông tin, sức khỏe của các thành viên.',
-                              ),
+                              pledge: groupPledge,
                               onChanged: busy
                                   ? null
                                   : (v) =>
                                         setState(() => liability = v == true),
                             ),
-                            CheckboxListTile(
+                            PledgeCheckbox(
                               key: const Key('group-terms'),
-                              contentPadding: EdgeInsets.zero,
                               value: terms,
-                              title: const Text(
-                                'Tôi chấp nhận quy định sự kiện và điều khoản thanh toán cho cả nhóm.',
-                              ),
+                              pledge: groupPaymentPledge,
                               onChanged: busy
                                   ? null
                                   : (v) => setState(() => terms = v == true),

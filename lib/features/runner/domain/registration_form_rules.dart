@@ -34,7 +34,17 @@ const bloodOptions = [
   'B',
   'AB',
 ];
-const shirtSizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+
+/// Dùng khi BTC chưa cấu hình size áo cho giải.
+const defaultShirtSizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+
+/// Các size BTC cho chọn, lấy từ cấu hình áo và BIB của giải.
+List<String> eventShirtSizes(Map<String, dynamic> apparel) {
+  final sizes = apparel['shirtSizes'];
+  return sizes is List && sizes.isNotEmpty
+      ? sizes.map((size) => '$size').toList()
+      : defaultShirtSizes;
+}
 
 List<String> toggleMedical(List<String> values, String code) {
   if (code == 'none') return values.contains(code) ? [] : ['none'];
@@ -42,6 +52,13 @@ List<String> toggleMedical(List<String> values, String code) {
   if (!result.remove(code)) result.add(code);
   return result;
 }
+
+const medicalRefusedMessage =
+    'Không đủ điều kiện đăng ký do có khai báo bệnh lý hoặc tình trạng sức khỏe.';
+
+/// Khai bất kỳ bệnh lý nào (khác `none`) thì không được đăng ký. BE cũng chặn.
+bool hasMedicalCondition(Iterable<String> codes) =>
+    codes.any((c) => c.trim().isNotEmpty && c.trim().toLowerCase() != 'none');
 
 String normalizeRunnerPhone(String value) => value
     .trim()
@@ -62,7 +79,6 @@ Map<String, String> validateRunnerStep(
   int step,
   Json data, {
   DateTime? today,
-  bool hasCertificate = false,
 }) {
   final errors = <String, String>{};
   String value(String key) => data[key]?.toString().trim() ?? '';
@@ -112,12 +128,8 @@ Map<String, String> validateRunnerStep(
     if (codes.isEmpty) {
       errors['medicalCodes'] =
           'Chọn ít nhất một mục bệnh lý (hoặc “Không mắc…”).';
-    } else if (codes.contains('none') && codes.length > 1) {
-      errors['medicalCodes'] =
-          'Không chọn “Không mắc bệnh lý đặc biệt” cùng bệnh khác.';
-    }
-    if (!(codes.length == 1 && codes.first == 'none') && !hasCertificate) {
-      errors['healthCert'] = 'Vui lòng đính kèm phiếu khám sức khỏe.';
+    } else if (hasMedicalCondition(codes)) {
+      errors['medicalCodes'] = medicalRefusedMessage;
     }
     if (data['liabilityAccepted'] != true) {
       errors['liabilityAccepted'] = 'Cần chấp nhận điều khoản trách nhiệm.';

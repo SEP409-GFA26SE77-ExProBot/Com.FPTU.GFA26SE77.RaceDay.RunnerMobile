@@ -17,10 +17,11 @@ class RaceKitScreen extends StatelessWidget {
       builder: (data, reload) {
         final shirt = data['shirt'] as Map?;
         final bib = data['bib'] as Map?;
+        final sizes = data['shirtSizes'] as List? ?? const [];
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            if (shirt == null && bib == null)
+            if (shirt == null && bib == null && sizes.isEmpty)
               const RunnerNotice(
                 'BTC chưa công bố mẫu áo, bảng size và mẫu BIB cho giải này.',
               ),
@@ -30,44 +31,35 @@ class RaceKitScreen extends StatelessWidget {
                 children: [
                   if (shirt['description'] != null)
                     Text('${shirt['description']}'),
-                  _photo(context, shirt['imageUrl'] as String?, 'Mặt trước'),
-                  _photo(context, shirt['backImageUrl'] as String?, 'Mặt sau'),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Bảng size áo (cm)',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                  _photo(
+                    context,
+                    shirt['imageUrl'] as String?,
+                    'Mặt trước và mặt sau',
                   ),
-                  if ((shirt['availableSizes'] as List? ?? []).isEmpty)
-                    const Text('BTC chưa cập nhật bảng size áo.')
+                  if ('${shirt['sizeChartImageUrl'] ?? ''}'.trim().isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 12),
+                      child: Text('BTC chưa cập nhật bảng size áo.'),
+                    )
                   else
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: DataTable(
-                        columns: [
-                          for (final label in [
-                            'Size',
-                            'Ngang ngực',
-                            'Dài áo',
-                            'Dài tay',
-                          ])
-                            DataColumn(label: Text(label)),
-                        ],
-                        rows: [
-                          for (final row in shirt['availableSizes'] as List)
-                            DataRow(
-                              cells: [
-                                for (final key in [
-                                  'size',
-                                  'chestWidth',
-                                  'shirtLength',
-                                  'sleeveLength',
-                                ])
-                                  DataCell(Text('${row[key] ?? '—'}')),
-                              ],
-                            ),
-                        ],
-                      ),
+                    _photo(
+                      context,
+                      shirt['sizeChartImageUrl'] as String?,
+                      'Bảng size áo',
                     ),
+                ],
+              ),
+            if (sizes.isNotEmpty)
+              RunnerPanel(
+                title: 'Các size có thể chọn',
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final size in sizes) Chip(label: Text('$size')),
+                    ],
+                  ),
                 ],
               ),
             if (bib != null)
