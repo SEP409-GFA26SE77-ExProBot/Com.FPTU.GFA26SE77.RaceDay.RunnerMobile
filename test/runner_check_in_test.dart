@@ -1,7 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:runner_mobile/core/network/api_client.dart';
 import 'package:runner_mobile/features/authentication/domain/entities/user_entity.dart';
+import 'package:runner_mobile/features/runner/data/runner_activity_api.dart';
 import 'package:runner_mobile/features/runner/domain/runner_models.dart';
 import 'package:runner_mobile/features/runner/presentation/screens/registration_detail_screen.dart';
 import 'package:runner_mobile/features/runner/presentation/screens/registration_list_screen.dart';
@@ -35,6 +41,17 @@ class _Repository extends FakeRunnerRepository {
     if (offline) throw Exception('Offline');
     return [reg];
   }
+}
+
+class _InactiveRepository extends _Repository {
+  bool activated = false;
+
+  @override
+  Registration get reg => Registration({
+    ...super.reg.data,
+    if (!activated) 'qrPayload': null,
+    'canActivateTicket': !activated,
+  });
 }
 
 Future<void> _open(WidgetTester tester, _Repository repo) async {
@@ -178,6 +195,56 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Đã check-in'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('runner activates the ticket before a QR is shown', (
+    tester,
+  ) async {
+    final repo = _InactiveRepository();
+    final calls = <String>[];
+    var fail = true;
+    final api = RunnerActivityApi(
+      token: 'test',
+      client: ApiClient(
+        client: MockClient((request) async {
+          calls.add('${request.method} ${request.url.path}');
+          if (fail) return http.Response('{"message":"Loi"}', 400);
+          repo.activated = true;
+          return http.Response.bytes(
+            utf8.encode(jsonEncode(repo.reg.data)),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RegistrationDetailScreen(
+          registrationId: 'r1',
+          user: _user,
+          repository: repo,
+          activityApi: api,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(QrImageView), findsNothing);
+
+    await tester.ensureVisible(find.text('Tôi muốn check-in'));
+    await tester.tap(find.text('Tôi muốn check-in'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QrImageView), findsNothing);
+    expect(find.text('Tôi muốn check-in'), findsOneWidget);
+
+    fail = false;
+    await tester.tap(find.text('Tôi muốn check-in'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.text('Tôi muốn check-in'), findsNothing);
+    expect(calls.last, endsWith('/event/registrations/r1/activate-ticket'));
+    expect(calls.last, startsWith('POST'));
     await tester.pumpWidget(const SizedBox());
   });
 }

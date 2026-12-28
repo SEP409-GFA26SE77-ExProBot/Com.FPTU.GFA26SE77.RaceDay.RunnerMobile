@@ -156,7 +156,9 @@ class _ManagedGroupsScreenState extends State<ManagedGroupsScreen>
                     member.fullName,
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
-                  Text(member.distanceLabel),
+                  Text(
+                    '${member.distanceLabel} · ${member.bib?.isNotEmpty == true ? 'BIB ${member.bib}' : 'Chưa có BIB'}',
+                  ),
                   Text(
                     member.email,
                     style: const TextStyle(color: AppColors.textSecondary),

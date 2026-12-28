@@ -70,7 +70,8 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
         (!force &&
             !(registration?.status == 'pending_approval' ||
                 (registration?.status == 'confirmed' &&
-                    (!registration!.hasTicket ||
+                    (!(registration!.hasTicket ||
+                            registration!.canActivateTicket) ||
                         registration!.checkedInAt == null))))) {
       return;
     }
@@ -254,7 +255,16 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                         ),
                       if (!r.eventCancelled &&
                           ['confirmed', 'finished'].contains(r.status))
-                        _TicketPanel(registration: r),
+                        _TicketPanel(
+                          registration: r,
+                          activate: () async {
+                            final data = await activityApi.activateTicket(r.id);
+                            if (!mounted) return;
+                            // Bỏ kết quả polling đang chờ: có thể là vé trước khi có QR.
+                            _loadVersion++;
+                            setState(() => registration = Registration(data));
+                          },
+                        ),
                       if (!r.eventCancelled &&
                           ['confirmed', 'finished'].contains(r.status)) ...[
                         RegistrationProgressPanel(
@@ -284,7 +294,7 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                           title: 'Chờ BTC duyệt',
                           children: [
                             Text(
-                              'Đã thanh toán. Vé BIB/QR sẽ tự cập nhật sau khi ban tổ chức duyệt hồ sơ.',
+                              'Đã thanh toán. Sau khi ban tổ chức duyệt hồ sơ, bạn có BIB và nút «Tôi muốn check-in» để hiện QR.',
                               style: TextStyle(color: AppColors.textSecondary),
                             ),
                           ],
@@ -538,8 +548,9 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
 
 class _TicketPanel extends StatefulWidget {
   final Registration registration;
+  final Future<void> Function() activate;
 
-  const _TicketPanel({required this.registration});
+  const _TicketPanel({required this.registration, required this.activate});
 
   @override
   State<_TicketPanel> createState() => _TicketPanelState();
@@ -547,7 +558,22 @@ class _TicketPanel extends StatefulWidget {
 
 class _TicketPanelState extends State<_TicketPanel> {
   final qrKey = GlobalKey();
-  bool saving = false;
+  bool saving = false, activating = false;
+
+  Future<void> showCheckInQr() async {
+    if (activating) return;
+    setState(() => activating = true);
+    try {
+      await widget.activate();
+      if (mounted) {
+        activityMessage(context, 'Mã QR đã sẵn sàng. Đưa mã cho nhân viên quét.');
+      }
+    } catch (e) {
+      if (mounted) activityMessage(context, e.toString());
+    } finally {
+      if (mounted) setState(() => activating = false);
+    }
+  }
 
   Future<void> saveQr() async {
     if (saving) return;
@@ -646,6 +672,23 @@ class _TicketPanelState extends State<_TicketPanel> {
                 : 'Check-in đã được ghi nhận. Giữ vé để đối chiếu khi cần.',
             style: const TextStyle(color: AppColors.textSecondary),
           ),
+        ] else if (r.canActivateTicket) ...[
+          BibPreview(registration: r),
+          const Text(
+            'Bạn đã đến quầy check-in?',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const Text(
+            'Bấm nút bên dưới để hiện mã QR, rồi đưa cho nhân viên quét.',
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primaryDark,
+            ),
+            onPressed: activating ? null : showCheckInQr,
+            icon: const Icon(Icons.qr_code_2),
+            label: Text(activating ? 'Đang tạo mã QR…' : 'Tôi muốn check-in'),
+          ),
         ] else if (r.status == 'finished' && (r.bib?.isNotEmpty ?? false)) ...[
           Text(
             'BIB ${r.bib}',
@@ -654,6 +697,14 @@ class _TicketPanelState extends State<_TicketPanel> {
             ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
           ),
           Text('Trạng thái thi đấu: ${r.statusLabel}. Xem kết quả bên dưới.'),
+        ] else if (r.isProxy &&
+            !r.requiresTicketClaim &&
+            r.status == 'confirmed' &&
+            (r.bib?.isNotEmpty ?? false)) ...[
+          BibPreview(registration: r),
+          const Text(
+            'Đây là vé đăng ký hộ nên bạn không check-in thay được. VĐV đến quầy và đưa CCCD để nhân viên tra cứu.',
+          ),
         ] else
           const Text(
             'Vé chưa đủ dữ liệu BIB/QR. Vui lòng tải lại hoặc liên hệ BTC.',
