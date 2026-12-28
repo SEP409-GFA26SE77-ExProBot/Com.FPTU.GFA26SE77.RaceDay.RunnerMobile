@@ -368,13 +368,13 @@ class _PaymentScreenState extends State<PaymentScreen>
                 ],
                 if (!r.eventCancelled && r.status == 'pending_approval')
                   const RunnerNotice(
-                    'Đã thanh toán — chờ BTC duyệt hồ sơ. BIB và QR sẽ xuất hiện sau khi được duyệt.',
+                    'Đã thanh toán — chờ BTC duyệt hồ sơ. Sau khi được duyệt, bạn có BIB và nút «Tôi muốn check-in» để hiện QR.',
                   ),
                 if (!r.eventCancelled &&
                     r.status == 'confirmed' &&
                     !r.requiresTicketClaim)
                   const RunnerNotice(
-                    'Vé đã sẵn sàng. Xem BIB và QR trong chi tiết đăng ký.',
+                    'Vé đã có BIB. Khi đến quầy, mở chi tiết đăng ký và bấm «Tôi muốn check-in» để hiện QR.',
                   ),
                 if (!r.eventCancelled &&
                     r.status == 'cancelled' &&

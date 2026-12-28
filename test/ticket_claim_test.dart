@@ -8,12 +8,15 @@ import 'package:runner_mobile/core/network/api_client.dart';
 import 'package:runner_mobile/features/authentication/domain/entities/user_entity.dart';
 import 'package:runner_mobile/features/authentication/domain/repositories/auth_repository.dart';
 import 'package:runner_mobile/features/authentication/presentation/widgets/otp_code_input.dart';
+import 'package:runner_mobile/features/authentication/presentation/screens/account_screen.dart';
+import 'package:runner_mobile/features/authentication/presentation/screens/login_screen.dart';
 import 'package:runner_mobile/features/runner/data/ticket_claim_api.dart';
 import 'package:runner_mobile/features/runner/data/registration_groups_api.dart';
 import 'package:runner_mobile/features/runner/domain/runner_models.dart';
 import 'package:runner_mobile/features/runner/domain/registration_group.dart';
 import 'package:runner_mobile/features/runner/presentation/controllers/payment_controller.dart';
 import 'package:runner_mobile/features/runner/presentation/screens/ticket_claim_screen.dart';
+import 'package:runner_mobile/features/runner/presentation/screens/registration_detail_screen.dart';
 import 'package:runner_mobile/features/runner/presentation/screens/managed_groups_screen.dart';
 import 'support/fake_runner_repository.dart';
 
@@ -282,40 +285,75 @@ void main() {
   );
 
   testWidgets(
-    'New invitation registers with immutable email, verifies OTP then asks for login',
+    'Invitation reuses signup with editable profile, locked email, OTP and automatic claim after login',
     (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(430, 1100);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
       final calls = <http.Request>[];
+      final auth = ClaimAuth();
       final api = TicketClaimApi(
         client: ApiClient(
           client: MockClient((r) async {
             calls.add(r);
-            return response(
-              r.url.path.endsWith('/context')
-                  ? {'email': 'runner@example.com', 'account': 'new'}
-                  : {},
-            );
+            if (r.url.path.endsWith('/context')) {
+              return response({
+                'email': 'runner@example.com',
+                'account': 'new',
+                'fullName': 'Original Runner',
+                'phone': '0901234567',
+              });
+            }
+            if (r.url.path.endsWith('/accept')) {
+              return response({'message': 'Thử lại nhận vé.'}, 503);
+            }
+            return response({});
           }),
         ),
       );
       await tester.pumpWidget(
         MaterialApp(
-          home: TicketClaimScreen(link: claimLink, api: api, auth: ClaimAuth()),
+          home: TicketClaimScreen(link: claimLink, api: api, auth: auth),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Email nhận vé: runner@example.com'), findsOneWidget);
-      expect(find.byType(TextFormField), findsNWidgets(2));
-      await tester.enterText(find.byType(TextFormField).first, 'runner');
-      await tester.enterText(find.byType(TextFormField).last, 'Password123');
-      await tester.tap(find.text('Tạo tài khoản và gửi OTP'));
+      expect(find.byType(AccountScreen), findsOneWidget);
+      Finder field(String label) => find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.labelText == label,
+      );
+      final email = tester.widget<TextField>(field('Email'));
+      expect(email.controller!.text, 'runner@example.com');
+      expect(email.readOnly, isTrue);
+      expect(
+        tester.widget<TextField>(field('Họ và tên')).controller!.text,
+        'Original Runner',
+      );
+      expect(
+        tester
+            .widget<TextField>(field('Số điện thoại (không bắt buộc)'))
+            .controller!
+            .text,
+        '0901234567',
+      );
+      await tester.enterText(field('Họ và tên'), 'Edited Runner');
+      await tester.enterText(field('Số điện thoại (không bắt buộc)'), '');
+      await tester.enterText(field('Tên đăng nhập'), 'runner');
+      await tester.enterText(field('Mật khẩu mới'), 'Password123');
+      await tester.enterText(field('Xác nhận mật khẩu'), 'Password123');
+      final register = find.widgetWithText(FilledButton, 'Tạo tài khoản');
+      await tester.ensureVisible(register);
+      await tester.tap(register);
       await tester.pumpAndSettle();
-      expect(find.byType(TextField), findsNWidgets(6));
       expect(jsonDecode(calls.last.body), {
         'token': token,
         'username': 'runner',
         'password': 'Password123',
+        'fullName': 'Edited Runner',
+        'phone': '',
       });
-      await tester.enterText(find.byType(TextField).first, '654321');
+      expect(calls.last.url.path, '/api/v1/event/ticket-claims/register');
+      await tester.enterText(find.byType(TextField).at(1), '654321');
       final verify = find.widgetWithText(FilledButton, 'Xác thực email');
       await tester.ensureVisible(verify);
       await tester.tap(verify);
@@ -325,13 +363,27 @@ void main() {
         'email': 'runner@example.com',
         'otp': '654321',
       });
-      expect(find.widgetWithText(FilledButton, 'Đăng nhập'), findsOneWidget);
+      expect(find.byType(LoginScreen), findsOneWidget);
       expect(calls.where((r) => r.url.path.endsWith('/accept')), isEmpty);
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.first, 'runner');
+      await tester.enterText(fields.last, 'Password123');
+      final login = find.widgetWithText(ElevatedButton, 'Đăng nhập');
+      await tester.ensureVisible(login);
+      await tester.tap(login);
+      await tester.pumpAndSettle();
+      expect(auth.logins, 1);
+      final accept = calls.where((r) => r.url.path.endsWith('/accept')).single;
+      expect(accept.headers['authorization'], 'Bearer access');
+      expect(jsonDecode(accept.body), {'token': token});
+      expect(find.text('Thử lại nhận vé.'), findsOneWidget);
+      expect(find.text('Tiếp tục nhận vé'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
     },
   );
 
   testWidgets(
-    'Wrong account cannot accept; changing account retains the invitation',
+    'Wrong account cannot accept; changing account retains invitation and uses shared login',
     (tester) async {
       final calls = <http.Request>[];
       final auth = ClaimAuth()
@@ -359,13 +411,16 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(FilledButton, 'Nhận vé'), findsNothing);
+      expect(calls.where((r) => r.url.path.endsWith('/accept')), isEmpty);
       await tester.tap(find.text('Đổi tài khoản'));
       await tester.pumpAndSettle();
       expect(auth.saved, isNull);
-      expect(find.widgetWithText(FilledButton, 'Đăng nhập'), findsOneWidget);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      Navigator.of(tester.element(find.byType(LoginScreen))).pop();
+      await tester.pumpAndSettle();
       expect(find.text('Email nhận vé: runner@example.com'), findsOneWidget);
-      expect(calls, hasLength(2));
+      expect(calls, hasLength(1));
+      await tester.pumpWidget(const SizedBox());
     },
   );
 
@@ -453,7 +508,7 @@ void main() {
     },
   );
   testWidgets(
-    'Pending existing account verifies email without registering or changing credentials',
+    'Pending invitation uses shared verification without replacing credentials and requires login',
     (tester) async {
       final calls = <http.Request>[];
       final api = TicketClaimApi(
@@ -478,10 +533,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.byType(AccountScreen), findsOneWidget);
       expect(find.byType(OtpCodeInput), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Nhận vé'), findsNothing);
-      await tester.enterText(find.byType(TextField).first, '123456');
-      await tester.tap(find.widgetWithText(FilledButton, 'Xác thực email'));
+      final email = tester.widget<TextField>(find.byType(TextField).first);
+      expect(email.readOnly, isTrue);
+      await tester.enterText(find.byType(TextField).at(1), '123456');
+      final verify = find.widgetWithText(FilledButton, 'Xác thực email');
+      await tester.ensureVisible(verify);
+      await tester.tap(verify);
       await tester.pumpAndSettle();
       expect(calls.last.url.path, '/api/v1/iam/auth/verify-email');
       expect(
@@ -492,7 +551,44 @@ void main() {
         ),
         isEmpty,
       );
-      expect(find.widgetWithText(FilledButton, 'Nhận vé'), findsOneWidget);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'Verified recipient automatically accepts without a second button',
+    (tester) async {
+      final calls = <http.Request>[];
+      final api = TicketClaimApi(
+        client: ApiClient(
+          client: MockClient((r) async {
+            calls.add(r);
+            return r.url.path.endsWith('/context')
+                ? response({
+                    'email': 'runner@example.com',
+                    'account': 'existing',
+                  })
+                : response({'message': 'Vé tạm khóa.'}, 400);
+          }),
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TicketClaimScreen(
+            link: claimLink,
+            api: api,
+            auth: ClaimAuth()..saved = user,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(calls.map((r) => r.url.path), [
+        '/api/v1/event/ticket-claims/context',
+        '/api/v1/event/ticket-claims/accept',
+      ]);
+      expect(find.text('Vé tạm khóa.'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
     },
   );
 
@@ -523,4 +619,56 @@ void main() {
       expect(find.text('Kiểm tra lời mời'), findsOneWidget);
     },
   );
+
+  testWidgets('Successful automatic claim opens the recipient ticket detail', (
+    tester,
+  ) async {
+    final calls = <http.Request>[];
+    final api = TicketClaimApi(
+      client: ApiClient(
+        client: MockClient((r) async {
+          calls.add(r);
+          if (r.url.path.endsWith('/context')) {
+            return response({'email': user.email, 'account': 'existing'});
+          }
+          if (r.url.path.endsWith('/accept'))
+            return response({'registrationId': 'r1'});
+          if (r.url.path.endsWith('/registrations/r1')) {
+            return response({
+              'id': 'r1',
+              'eventId': 'e1',
+              'distanceId': 'd1',
+              'status': 'pending_approval',
+              'fullName': 'Original Runner',
+              'requiresTicketClaim': true,
+            });
+          }
+          return response({'id': 'e1', 'name': 'Race', 'distances': []});
+        }),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TicketClaimScreen(
+          link: claimLink,
+          api: api,
+          auth: ClaimAuth()..saved = user,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final detail = tester.widget<RegistrationDetailScreen>(
+      find.byType(RegistrationDetailScreen),
+    );
+    expect(detail.registrationId, 'r1');
+    expect(detail.user, user);
+    expect(
+      calls
+          .where((r) => r.url.path.endsWith('/accept'))
+          .single
+          .headers['authorization'],
+      'Bearer access',
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
 }

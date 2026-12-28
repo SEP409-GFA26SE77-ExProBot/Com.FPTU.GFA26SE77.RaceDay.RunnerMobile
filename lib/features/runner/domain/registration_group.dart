@@ -1,3 +1,5 @@
+import 'registration_form_rules.dart';
+import 'registration_form_values.dart';
 import 'runner_models.dart';
 
 class RegistrationGroup {
@@ -33,6 +35,11 @@ String? validateGroupMembers(List<Json> members) {
   for (var i = 0; i < members.length; i++) {
     final id = normalizeGroupIdNumber(members[i]['idNumber']?.toString() ?? '');
     if (id.isEmpty) return 'Vui lòng hoàn tất thông tin người ${i + 1}.';
+    if (hasMedicalCondition(
+      registrationMedicalCodes(members[i]['medicalCodes']),
+    )) {
+      return 'Người ${i + 1}: $medicalRefusedMessage';
+    }
     final email = members[i]['email']?.toString().trim().toLowerCase() ?? '';
     if (email.isEmpty) return 'Vui lòng nhập email riêng cho từng VĐV.';
     if (!emails.add(email)) return 'Mỗi VĐV cần một email riêng trong nhóm.';

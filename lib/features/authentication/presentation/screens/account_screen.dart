@@ -6,6 +6,7 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../widgets/login_error_banner.dart';
 import '../widgets/otp_code_input.dart';
+import '../../../runner/data/ticket_claim_api.dart';
 
 enum AccountAction { register, verify, forgot, reset, change }
 
@@ -13,11 +14,15 @@ class AccountScreen extends StatefulWidget {
   final AccountAction action;
   final String? token;
   final ApiClient? client;
+  final String? claimToken;
+  final Map<String, dynamic>? invitation;
   const AccountScreen({
     super.key,
     required this.action,
     this.token,
     this.client,
+    this.claimToken,
+    this.invitation,
   });
 
   @override
@@ -39,6 +44,17 @@ class _AccountScreenState extends State<AccountScreen> {
   bool busy = false;
   String? error, notice;
   int resendAfter = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final invitation = widget.invitation;
+    if (invitation != null) {
+      email.text = invitation['email'] as String;
+      name.text = invitation['fullName'] as String? ?? '';
+      phone.text = invitation['phone'] as String? ?? '';
+    }
+  }
 
   String get title => switch (action) {
     AccountAction.register => 'Tạo tài khoản',
@@ -84,16 +100,26 @@ class _AccountScreenState extends State<AccountScreen> {
       final address = email.text.trim();
       switch (action) {
         case AccountAction.register:
-          await client.post(
-            ApiEndpoints.register,
-            body: {
-              'email': address,
-              'username': username.text.trim(),
-              'fullName': name.text.trim(),
-              'password': password.text,
-              'phone': phone.text.trim().isEmpty ? null : phone.text.trim(),
-            },
-          );
+          if (widget.claimToken != null) {
+            await TicketClaimApi(client: client).register(
+              widget.claimToken!,
+              username.text.trim(),
+              password.text,
+              fullName: name.text.trim(),
+              phone: phone.text.trim(),
+            );
+          } else {
+            await client.post(
+              ApiEndpoints.register,
+              body: {
+                'email': address,
+                'username': username.text.trim(),
+                'fullName': name.text.trim(),
+                'password': password.text,
+                'phone': phone.text.trim().isEmpty ? null : phone.text.trim(),
+              },
+            );
+          }
           if (!mounted) return;
           setState(() {
             action = AccountAction.verify;
@@ -153,6 +179,7 @@ class _AccountScreenState extends State<AccountScreen> {
     TextEditingController c,
     String label, {
     bool secret = false,
+    bool readOnly = false,
     TextInputType? keyboard,
     int? max,
     String? Function(String?)? validator,
@@ -162,6 +189,7 @@ class _AccountScreenState extends State<AccountScreen> {
     child: TextFormField(
       controller: c,
       enabled: !busy,
+      readOnly: readOnly,
       obscureText: secret,
       keyboardType: keyboard,
       maxLength: max,
@@ -230,6 +258,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           field(
                             email,
                             'Email',
+                            readOnly: widget.claimToken != null,
                             keyboard: TextInputType.emailAddress,
                             max: 100,
                             validator: (v) =>
@@ -239,6 +268,12 @@ class _AccountScreenState extends State<AccountScreen> {
                                 ? null
                                 : 'Nhập email hợp lệ.',
                           ),
+                        if (widget.claimToken != null) ...[
+                          const Text(
+                            'Email gắn với lời mời nhận vé. Nếu email sai, hãy nhờ người đại diện sửa và gửi lại lời mời.',
+                          ),
+                          const SizedBox(height: 16),
+                        ],
                         if (action == AccountAction.register) ...[
                           field(
                             username,

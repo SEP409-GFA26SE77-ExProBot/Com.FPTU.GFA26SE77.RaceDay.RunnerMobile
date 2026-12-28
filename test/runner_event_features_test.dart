@@ -261,7 +261,7 @@ void main() {
     },
   );
 
-  testWidgets('apparel failure retries and displays size measurements', (
+  testWidgets('apparel failure retries and displays the size chart and sizes', (
     tester,
   ) async {
     var attempts = 0;
@@ -276,16 +276,11 @@ void main() {
           return response({
             'shirt': {
               'name': 'Áo chạy',
-              'availableSizes': [
-                {
-                  'size': 'M',
-                  'chestWidth': 50,
-                  'shirtLength': 65,
-                  'sleeveLength': 22,
-                },
-              ],
+              'imageUrl': 'https://cdn.test/shirt.png',
+              'sizeChartImageUrl': 'https://cdn.test/size.png',
             },
             'bib': null,
+            'shirtSizes': ['M', 'XM'],
           });
         }),
       ),
@@ -293,8 +288,10 @@ void main() {
     expect(find.text('Không tải được áo'), findsOneWidget);
     await tap(tester, 'Thử lại');
     expect(find.text('Mẫu áo · Áo chạy'), findsOneWidget);
-    expect(find.text('50'), findsOneWidget);
-    expect(find.text('65'), findsOneWidget);
+    expect(find.text('Mặt trước và mặt sau'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('XM'), 200);
+    expect(find.text('Bảng size áo'), findsOneWidget);
+    expect(find.text('M'), findsOneWidget);
   });
 
   testWidgets(
@@ -546,7 +543,10 @@ void main() {
         ('photos', 10),
       ]) {
         expect(docs[key]['sections'], hasLength(count));
-        expect(docs[key]['updatedLabel'], '06/12/2026');
+        expect(
+          docs[key]['updatedLabel'],
+          key == 'terms' ? '28/12/2026' : '06/12/2026',
+        );
         expect(
           docs[key]['sections'].every(
             (section) => (section['blocks'] as List).isNotEmpty,
