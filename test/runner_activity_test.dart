@@ -360,7 +360,7 @@ void main() {
         final body = jsonDecode(r.body) as Map;
         expect(body.containsKey('userId'), isFalse);
         if (r.url.path.endsWith('/disputes')) {
-          expect(body, {'reason': 'Sai BIB'});
+          expect(body, {'reason': 'Sai BIB', 'kind': 'wrong-tag'});
         } else {
           expect(body, {
             'paymentId': 'p1',
@@ -836,7 +836,7 @@ void main() {
             posts++;
             return response({});
           }),
-          repository: FakeRunnerRepository(),
+          repository: FakeRunnerRepository()..status = 'confirmed',
         ),
       );
       await fill(tester, 'Tiêu đề', 'Sai kết quả');

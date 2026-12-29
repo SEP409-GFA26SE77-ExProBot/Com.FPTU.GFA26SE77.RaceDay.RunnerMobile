@@ -4,6 +4,8 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/errors/app_exceptions.dart';
 import '../../../authentication/domain/entities/user_entity.dart';
 import '../../domain/runner_models.dart';
+import '../../domain/registration_form_values.dart';
+import '../../domain/registration_validation.dart';
 import '../../domain/runner_repository.dart';
 import '../../data/runner_activity_api.dart';
 import '../widgets/activity_widgets.dart';
@@ -57,10 +59,9 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
   }
 
   int _genderCode(dynamic value) {
-    if (value is num) return value.toInt().clamp(0, 2).toInt();
-    return switch (value?.toString().toLowerCase()) {
-      'male' || 'nam' => 1,
-      'female' || 'nữ' || 'nu' => 2,
+    return switch (registrationGender(value, fromProfile: true)) {
+      'Male' => 1,
+      'Female' => 2,
       _ => 0,
     };
   }
@@ -80,7 +81,7 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
         _phoneController.text = loaded.fields['phone']?.toString() ?? '';
         _idNumberController.text = loaded.fields['idNumber']?.toString() ?? '';
         dateOfBirth = DateTime.tryParse(
-          loaded.fields['dateOfBirth']?.toString() ?? '',
+          registrationBirthDate(loaded.fields['dateOfBirth']),
         );
         gender = _genderCode(loaded.fields['gender']);
         loading = false;
@@ -100,8 +101,8 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
 
   Future<void> _selectDate() async {
     final today = DateTime.now();
-    final firstDate = DateTime(today.year - 100, today.month, today.day);
-    final lastDate = DateTime(today.year - 5, today.month, today.day);
+    final firstDate = runnerBirthDateAtAge(today, 100);
+    final lastDate = runnerBirthDateAtAge(today, 5);
     final currentDate =
         dateOfBirth ?? DateTime(today.year - 25, today.month, today.day);
     final initialDate = currentDate.isBefore(firstDate)
@@ -129,6 +130,15 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
+    final birthDate = registrationBirthDate(dateOfBirth?.toIso8601String());
+    final dateError = validateRegistrationField('dateOfBirth', birthDate);
+    if (dateError != null) {
+      setState(() {
+        error = dateError;
+        success = null;
+      });
+      return;
+    }
 
     setState(() {
       saving = true;
@@ -140,11 +150,7 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
       final body = <String, dynamic>{
         'fullName': _nameController.text.trim(),
         'phone': _phoneController.text.trim(),
-        'dateOfBirth': dateOfBirth == null
-            ? null
-            : '${dateOfBirth!.year.toString().padLeft(4, '0')}-'
-                  '${dateOfBirth!.month.toString().padLeft(2, '0')}-'
-                  '${dateOfBirth!.day.toString().padLeft(2, '0')}',
+        'dateOfBirth': birthDate.isEmpty ? null : birthDate,
         'gender': gender,
         'avatarUrl': fields['avatarUrl'],
         // Empty string tells the API that the runner cleared this field.
@@ -158,7 +164,7 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
         _phoneController.text = updated.fields['phone']?.toString() ?? '';
         _idNumberController.text = updated.fields['idNumber']?.toString() ?? '';
         dateOfBirth = DateTime.tryParse(
-          updated.fields['dateOfBirth']?.toString() ?? '',
+          registrationBirthDate(updated.fields['dateOfBirth']),
         );
         gender = _genderCode(updated.fields['gender']);
         saving = false;
@@ -340,8 +346,8 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                           textInputAction: TextInputAction.next,
                           decoration: _decoration('Họ và tên'),
                           validator: (value) {
-                            if (value == null || value.trim().length < 2) {
-                              return 'Nhập họ tên từ 2 ký tự trở lên.';
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Vui lòng nhập họ tên.';
                             }
                             if (value.trim().length > 100) {
                               return 'Họ tên tối đa 100 ký tự.';
@@ -362,9 +368,9 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                           validator: (value) {
                             final phone = value?.trim() ?? '';
                             if (phone.isEmpty) return null;
-                            if (!RegExp(
-                              r'^(0|\+84)(3|5|7|8|9)\d{8}$',
-                            ).hasMatch(phone)) {
+                            if (!RegExp(r'^(0|\+84)(3|5|7|8|9)\d{8}$').hasMatch(
+                              phone.replaceAll(RegExp(r'[\s.\-()]'), ''),
+                            )) {
                               return 'Nhập số di động Việt Nam hợp lệ.';
                             }
                             return null;
