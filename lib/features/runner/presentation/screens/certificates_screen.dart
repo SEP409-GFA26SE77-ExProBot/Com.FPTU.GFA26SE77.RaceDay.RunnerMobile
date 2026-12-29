@@ -118,7 +118,7 @@ class _CertificateScreenState extends State<CertificateScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppColors.surfaceMuted,
-    appBar: AppBar(title: const Text('Chứng nhận hoàn thành')),
+    appBar: AppBar(title: const Text('Chứng nhận tham gia')),
     body: ActivityResource<Json?>(
       load: () => widget.api.certificate(widget.registrationId),
       builder: (data, reload) {
@@ -225,7 +225,7 @@ class _CertificateArtwork extends StatelessWidget {
                     ),
                     SizedBox(height: 14),
                     Text(
-                      'Chứng nhận hoàn thành',
+                      'Chứng nhận tham gia',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 25,
@@ -311,6 +311,12 @@ class _CertificateArtwork extends StatelessWidget {
                     _CertificateMetric('Pace (phút/km)', '${data['pace']}'),
                   ],
                 ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Dựa trên kết quả hoàn thành đã ghi nhận. Không thay thế chứng nhận thành tích chính thức của BTC.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 10),
               ),
             ],
           ),
