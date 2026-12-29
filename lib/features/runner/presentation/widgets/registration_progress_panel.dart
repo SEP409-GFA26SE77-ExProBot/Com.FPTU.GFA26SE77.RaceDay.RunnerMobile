@@ -7,7 +7,7 @@ import '../../domain/runner_models.dart';
 import 'activity_widgets.dart';
 import 'runner_widgets.dart';
 
-class RegistrationProgressPanel extends StatelessWidget {
+class RegistrationProgressPanel extends StatefulWidget {
   final Registration registration;
   final RunnerActivityApi api;
   final ValueChanged<Json> onChanged;
@@ -17,6 +17,115 @@ class RegistrationProgressPanel extends StatelessWidget {
     required this.api,
     required this.onChanged,
   });
+
+  @override
+  State<RegistrationProgressPanel> createState() =>
+      _RegistrationProgressPanelState();
+}
+
+class _RegistrationProgressPanelState extends State<RegistrationProgressPanel> {
+  Registration get registration => widget.registration;
+  RunnerActivityApi get api => widget.api;
+  ValueChanged<Json> get onChanged => widget.onChanged;
+  bool _refreshingSupport = false;
+  String? _supportError;
+
+  Future<void> _refreshKitSupport() async {
+    if (_refreshingSupport) return;
+    final id = registration.id;
+    setState(() {
+      _refreshingSupport = true;
+      _supportError = null;
+    });
+    try {
+      final latest = Json.from(
+        await api.get('event/registrations/${Uri.encodeComponent(id)}'),
+      );
+      if (mounted && registration.id == id) {
+        onChanged({
+          if (latest.containsKey('kitSupport'))
+            'kitSupport': latest['kitSupport'],
+        });
+      }
+    } catch (e) {
+      if (mounted && registration.id == id) {
+        setState(() => _supportError = e.toString());
+      }
+    } finally {
+      if (mounted) setState(() => _refreshingSupport = false);
+    }
+  }
+
+  Widget _kitSupport(Json? support) {
+    final resolved = support?['status'] == 'resolved';
+    const outcomes = {
+      'supplemented': 'Đã trao bổ sung kit/vật phẩm còn thiếu',
+      'verified': 'Đã đối chiếu và xác nhận nhận đủ kit',
+      'other': 'Đã xử lý tại quầy',
+    };
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              'Hỗ trợ kit · ${resolved ? 'Đã xử lý' : 'Chờ xử lý'}',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (resolved) ...[
+            Text(outcomes[support?['outcome']] ?? 'Đã xử lý tại quầy'),
+            if ((support?['resolutionNote'] as String?)?.trim().isNotEmpty ==
+                true)
+              Text(support!['resolutionNote'] as String),
+            if (support?['resolvedAtUtc'] != null)
+              Text(
+                localTime(
+                  DateTime.tryParse(support!['resolvedAtUtc'].toString()),
+                ),
+              ),
+            if (support?['hasResolutionPhoto'] == true)
+              OutlinedButton.icon(
+                onPressed: () => _viewKitPhoto(context, resolution: true),
+                icon: const Icon(Icons.photo_outlined),
+                label: const Text('Xem ảnh trao bổ sung'),
+              ),
+          ] else ...[
+            const Text(
+              'Bạn vui lòng đến quầy phát kit để nhân sự kiểm tra và hỗ trợ.',
+            ),
+            OutlinedButton.icon(
+              onPressed: _refreshingSupport ? null : _refreshKitSupport,
+              icon: _refreshingSupport
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh),
+              label: Text(
+                _refreshingSupport ? 'Đang cập nhật…' : 'Cập nhật trạng thái',
+              ),
+            ),
+          ],
+          if (_supportError != null)
+            Text(
+              _supportError!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+        ],
+      ),
+    );
+  }
 
   Future<void> report(BuildContext context) async {
     final sent = await showDialog<bool>(
@@ -32,6 +141,12 @@ class RegistrationProgressPanel extends StatelessWidget {
             onChanged({
               'kitNotReceivedReportedAtUtc': result['reportedAtUtc'],
               'canReportKitNotReceived': false,
+              'kitSupport': {
+                'status': 'pending',
+                'reportedAtUtc': result['reportedAtUtc'],
+                'note': note.trim().isEmpty ? null : note.trim(),
+                'hasResolutionPhoto': false,
+              },
             });
           }
         },
@@ -40,19 +155,23 @@ class RegistrationProgressPanel extends StatelessWidget {
     if (sent == true && context.mounted) {
       activityMessage(
         context,
-        'Đã báo BTC. Nhân sự sẽ kiểm tra và liên hệ bạn.',
+        'Đã gửi yêu cầu. Bạn vui lòng đến quầy phát kit để được hỗ trợ.',
       );
     }
   }
 
-  Future<void> _viewKitPhoto(BuildContext context) {
-    final image = api.kitPhoto(registration.id);
+  Future<void> _viewKitPhoto(BuildContext context, {bool resolution = false}) {
+    late final image = api.kitPhoto(registration.id, resolution: resolution);
+    final title = resolution
+        ? 'Ảnh xác nhận trao bổ sung kit'
+        : 'Ảnh xác nhận nhận kit';
     return showDialog<void>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Ảnh xác nhận nhận kit'),
+        title: Text(title),
         content: SizedBox(
           width: 450,
+          height: MediaQuery.sizeOf(context).height * .5,
           child: FutureBuilder<Uint8List>(
             future: image,
             builder: (context, snapshot) {
@@ -60,11 +179,17 @@ class RegistrationProgressPanel extends StatelessWidget {
                 return const Text('Không tải được ảnh. Hãy đóng rồi thử lại.');
               }
               if (snapshot.data case final bytes?) {
-                return Image.memory(
-                  bytes,
-                  fit: BoxFit.contain,
-                  semanticLabel: 'Ảnh xác nhận nhận kit',
-                  errorBuilder: (_, _, _) => const Text('Không mở được ảnh.'),
+                return InteractiveViewer(
+                  maxScale: 5,
+                  child: Center(
+                    child: Image.memory(
+                      bytes,
+                      fit: BoxFit.contain,
+                      semanticLabel: title,
+                      errorBuilder: (_, _, _) =>
+                          const Text('Không mở được ảnh.'),
+                    ),
+                  ),
                 );
               }
               return const SizedBox(
@@ -87,6 +212,9 @@ class RegistrationProgressPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final data = registration.data;
+    final support = data['kitSupport'] is Map
+        ? Json.from(data['kitSupport'] as Map)
+        : null;
     final stopped = ['dns', 'dnf', 'dq'].contains(registration.raceStatus);
     final steps = raceProgress(registration);
     final current = steps.indexWhere((step) => !step.done);
@@ -126,9 +254,6 @@ class RegistrationProgressPanel extends StatelessWidget {
           if (registration.kitCollectedAt == null &&
               registration.checkedInAt != null)
             const Text('Đã check-in · chờ nhận kit'),
-          if (data['kitNotReceivedReportedAtUtc'] != null &&
-              (registration.raceStatus ?? 'not_started') == 'not_started')
-            const Text('Đã báo chưa nhận kit · BTC đang xử lý'),
           if (canReportKitNotReceived(registration))
             OutlinedButton.icon(
               onPressed: () => report(context),
@@ -136,6 +261,9 @@ class RegistrationProgressPanel extends StatelessWidget {
               label: const Text('Chưa nhận kit'),
             ),
         ],
+        if (data['kitNotReceivedReportedAtUtc'] != null &&
+            (!data.containsKey('kitSupport') || data['kitSupport'] != null))
+          _kitSupport(support),
       ],
     );
   }
