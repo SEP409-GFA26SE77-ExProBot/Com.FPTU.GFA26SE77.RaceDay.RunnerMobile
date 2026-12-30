@@ -408,6 +408,7 @@ void main() {
       'medicalCodes': ['none'],
       'emergencyName': 'Nguyen Van B',
       'emergencyPhone': '0912345678',
+      'medication': 'None',
       'emergencyRelation': 'Ba/Mẹ',
     });
     final race = await repo.event('e1');

@@ -141,7 +141,12 @@ flutter run -d chrome
   activity and photo reports still require login; cancelling login returns to the
   public screen.
 - Account registration, email OTP verification/resend, password recovery and password change.
-- Event discovery, registration, medical document upload, payment and BIB/QR tickets.
+- Event discovery, registration, health declarations, payment and BIB/QR tickets.
+- Registration forms match UserWeb's medication field, CCCD/passport validation,
+  profile identity lock and per-member BIB names. Each group member has a combined
+  personal/health form and must explicitly accept the health commitment; the final
+  group confirmation covers payment. New forms no longer offer medical document
+  upload; previously saved document references remain available on existing tickets.
 - Profile editing and avatar upload (JPG/PNG/WEBP/GIF, up to 2MB).
 - **Hoạt động** tab: BIB photo search, photo download/report, personal results,
   certificates, payment/refund history and complaints with evidence attachments.

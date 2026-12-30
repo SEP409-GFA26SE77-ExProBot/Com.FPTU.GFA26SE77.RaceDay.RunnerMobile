@@ -5,6 +5,7 @@ import '../../../authentication/domain/entities/user_entity.dart';
 import '../../data/registration_draft_store.dart';
 import '../../data/registration_groups_api.dart';
 import '../../domain/registration_form_values.dart';
+import '../../domain/registration_form_rules.dart';
 import '../../domain/registration_group.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
@@ -46,7 +47,7 @@ class _GroupRegistrationScreenState extends State<GroupRegistrationScreen> {
       busy = false,
       includeSelf = true,
       selfRegistered = false;
-  bool reviewing = false, liability = false, terms = false, uncertain = false;
+  bool reviewing = false, terms = false, uncertain = false;
   String? selfDistanceId, error;
   int get total => counts.values.fold(0, (a, b) => a + b);
   double get amount => widget.race.distances.fold(
@@ -96,6 +97,12 @@ class _GroupRegistrationScreenState extends State<GroupRegistrationScreen> {
         members = (draft['members'] as List? ?? [])
             .map((m) => Map<String, dynamic>.from(m as Map))
             .toList();
+        for (final member in members) {
+          if (validateRunnerStep(1, member).isNotEmpty ||
+              validateRunnerStep(2, member).isNotEmpty) {
+            member.remove('_checked');
+          }
+        }
         includeSelf = draft['includeSelf'] == true;
         selfDistanceId = draft['selfDistanceId'] as String?;
         reviewing = members.isNotEmpty;
@@ -191,8 +198,6 @@ class _GroupRegistrationScreenState extends State<GroupRegistrationScreen> {
       if (data == null) return;
       final next = {...data, 'isSelf': member['isSelf'] == true};
       next.remove('paymentTermsAccepted');
-      next.remove('liabilityAccepted');
-      next.remove('bibName');
       // Keep the edited data when the server rejects a CCCD or the connection fails.
       members[index] = next;
       members[index].remove('_checked');
@@ -247,14 +252,13 @@ class _GroupRegistrationScreenState extends State<GroupRegistrationScreen> {
     final invalid = validateGroupMembers(members);
     if (invalid != null ||
         members.any((m) => m['_checked'] != true) ||
-        !liability ||
         !terms) {
       setState(
         () => error =
             invalid ??
             (members.any((m) => m['_checked'] != true)
                 ? 'Vui lòng hoàn tất và kiểm tra thông tin từng người.'
-                : 'Vui lòng chấp nhận điều khoản trách nhiệm và thanh toán.'),
+                : 'Vui lòng chấp nhận điều khoản thanh toán.'),
       );
       return;
     }
@@ -298,7 +302,11 @@ class _GroupRegistrationScreenState extends State<GroupRegistrationScreen> {
           savedGroup = await api.create(
             widget.race.id,
             members
-                .map((m) => Map<String, dynamic>.from(m)..remove('_checked'))
+                .map(
+                  (m) => Map<String, dynamic>.from(m)
+                    ..remove('_checked')
+                    ..remove('liabilityAccepted'),
+                )
                 .toList(),
           );
         } catch (e) {
@@ -549,15 +557,6 @@ class _GroupRegistrationScreenState extends State<GroupRegistrationScreen> {
                           title: 'Xác nhận đăng ký nhóm',
                           children: [
                             const RunnerTermsLinks(),
-                            PledgeCheckbox(
-                              key: const Key('group-liability'),
-                              value: liability,
-                              pledge: groupPledge,
-                              onChanged: busy
-                                  ? null
-                                  : (v) =>
-                                        setState(() => liability = v == true),
-                            ),
                             PledgeCheckbox(
                               key: const Key('group-terms'),
                               value: terms,

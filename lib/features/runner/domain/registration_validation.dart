@@ -22,6 +22,7 @@ String? validateRegistrationField(String key, String value, {DateTime? today}) {
     'shirtType': 50,
     'shirtSize': 20,
     'shirtColor': 50,
+    'medication': 200,
   };
   if (limits.containsKey(key) && v.length > limits[key]!) {
     return 'Tối đa ${limits[key]} ký tự.';
@@ -35,8 +36,9 @@ String? validateRegistrationField(String key, String value, {DateTime? today}) {
       return 'Nhập SĐT Việt Nam hợp lệ (0901234567).';
     }
   }
-  if (key == 'idNumber' && !RegExp(r'^(\d{9}|\d{12})$').hasMatch(v)) {
-    return 'CCCD/CMND gồm 9 hoặc 12 chữ số.';
+  if (key == 'idNumber' &&
+      !RegExp(r'^(\d{9}|\d{12}|[A-Za-z][A-Za-z0-9]{5,11})$').hasMatch(v)) {
+    return 'CCCD/CMND gồm 9 hoặc 12 chữ số; hộ chiếu 6–12 ký tự bắt đầu bằng chữ.';
   }
   if (key == 'bloodType' &&
       !RegExp(r'^(AB|A|B|O)[+-]?$', caseSensitive: false).hasMatch(v)) {

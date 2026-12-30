@@ -227,22 +227,42 @@ void main() {
     () {
       expect(
         validateGroupMembers([
-          {'idNumber': '1', 'email': ' A@example.com '},
-          {'idNumber': '2', 'email': 'a@EXAMPLE.com'},
+          {
+            'liabilityAccepted': true,
+            'idNumber': '1',
+            'email': ' A@example.com ',
+          },
+          {
+            'liabilityAccepted': true,
+            'idNumber': '2',
+            'email': 'a@EXAMPLE.com',
+          },
         ]),
         contains('email riêng'),
       );
       expect(
         validateGroupMembers([
-          {'idNumber': '1', 'email': 'a@example.com'},
-          {'idNumber': '2'},
+          {
+            'liabilityAccepted': true,
+            'idNumber': '1',
+            'email': 'a@example.com',
+          },
+          {'liabilityAccepted': true, 'idNumber': '2'},
         ]),
         isNotNull,
       );
       expect(
         validateGroupMembers([
-          {'idNumber': '1', 'email': 'a@example.com'},
-          {'idNumber': '2', 'email': 'b@example.com'},
+          {
+            'liabilityAccepted': true,
+            'idNumber': '1',
+            'email': 'a@example.com',
+          },
+          {
+            'liabilityAccepted': true,
+            'idNumber': '2',
+            'email': 'b@example.com',
+          },
         ]),
         isNull,
       );

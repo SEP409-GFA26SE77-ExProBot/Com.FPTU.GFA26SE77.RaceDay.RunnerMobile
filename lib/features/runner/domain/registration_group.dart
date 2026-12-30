@@ -35,6 +35,9 @@ String? validateGroupMembers(List<Json> members) {
   for (var i = 0; i < members.length; i++) {
     final id = normalizeGroupIdNumber(members[i]['idNumber']?.toString() ?? '');
     if (id.isEmpty) return 'Vui lòng hoàn tất thông tin người ${i + 1}.';
+    if (members[i]['liabilityAccepted'] != true) {
+      return 'Vui lòng xác nhận cam kết cho người ${i + 1}.';
+    }
     if (hasMedicalCondition(
       registrationMedicalCodes(members[i]['medicalCodes']),
     )) {
