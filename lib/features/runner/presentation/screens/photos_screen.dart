@@ -5,6 +5,8 @@ import 'package:share_plus/share_plus.dart';
 import '../runner_exports.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../authentication/domain/entities/user_entity.dart';
+import '../../../authentication/presentation/screens/login_screen.dart';
 import '../../data/runner_activity_api.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/photo_search.dart';
@@ -48,9 +50,12 @@ class _PhotosScreenState extends State<PhotosScreen> {
     ({List<Json> events, List<Registration> registrations, String? warning})
   >
   load() async {
-    final registrations = (await widget.repository.registrations())
-        .where((r) => r.bib?.isNotEmpty ?? false)
-        .toList();
+    final registrations =
+        (widget.api.token.isEmpty
+                ? <Registration>[]
+                : await widget.repository.registrations())
+            .where((r) => r.bib?.isNotEmpty ?? false)
+            .toList();
     final options = <String, Json>{
       for (final r in registrations)
         r.eventId: {'id': r.eventId, 'name': r.eventName},
@@ -241,18 +246,19 @@ class _PhotosScreenState extends State<PhotosScreen> {
       appBar: AppBar(
         title: const Text('Ảnh sự kiện'),
         actions: [
-          IconButton(
-            tooltip: 'Khiếu nại ảnh của tôi',
-            icon: const Icon(Icons.report_outlined),
-            onPressed: busy
-                ? null
-                : () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => PhotoDisputesScreen(api: widget.api),
+          if (widget.api.token.isNotEmpty)
+            IconButton(
+              tooltip: 'Khiếu nại ảnh của tôi',
+              icon: const Icon(Icons.report_outlined),
+              onPressed: busy
+                  ? null
+                  : () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PhotoDisputesScreen(api: widget.api),
+                      ),
                     ),
-                  ),
-          ),
+            ),
         ],
       ),
       body:
@@ -583,11 +589,19 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
   }
 
   Future<void> report() async {
+    var api = widget.api;
+    if (api.token.isEmpty) {
+      final user = await Navigator.push<UserEntity>(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginScreen(returnUser: true)),
+      );
+      if (!mounted || user == null) return;
+      api = RunnerActivityApi(token: user.token);
+    }
     final sent = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) =>
-          _PhotoDisputeDialog(api: widget.api, photoId: widget.photoId),
+      builder: (_) => _PhotoDisputeDialog(api: api, photoId: widget.photoId),
     );
     if (sent == true && mounted) {
       activityMessage(

@@ -4,6 +4,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/errors/app_exceptions.dart';
 import '../domain/leaderboard_page.dart';
 import '../domain/photo_search.dart';
+import '../domain/prize_evidence.dart';
 import '../domain/runner_models.dart';
 
 class ActivityPage {
@@ -137,6 +138,7 @@ class RunnerActivityApi {
     String distanceId,
     String gender,
   ) async {
+    if (token.isEmpty) return null;
     try {
       return personalLeaderboard(
         await get('event/leaderboards/mine', {
@@ -325,24 +327,61 @@ class RunnerActivityApi {
     ),
   );
 
-  Future<Json> confirmPrizeReceived(String registrationId) async => Json.from(
-    await post(
-      'event/registrations/${Uri.encodeComponent(registrationId)}/prize/received',
-      {},
-    ),
-  );
+  Future<String> uploadPrizeEvidence(
+    String registrationId,
+    String purpose,
+    String name,
+    Uint8List bytes,
+  ) async {
+    if (!['prize-receipt', 'prize-dispute'].contains(purpose)) {
+      throw ArgumentError('Loại minh chứng không hợp lệ.');
+    }
+    final error = prizeEvidenceFileError(name, bytes.length);
+    if (error != null) throw ArgumentError(error);
+    final result = await client.upload(
+      url('event/uploads', {'purpose': purpose}),
+      token: token,
+      filename: name,
+      bytes: bytes,
+      fields: {'registrationId': registrationId},
+    );
+    final path = result['fileUrl'] as String? ?? '';
+    if (!isPrizeUploadPath(path)) {
+      throw AppException('Máy chủ chưa xác nhận ảnh minh chứng hợp lệ.');
+    }
+    return path;
+  }
+
+  Future<Json> confirmPrizeReceived(
+    String registrationId,
+    List<String> evidenceLinks,
+  ) async {
+    validatePrizeEvidence(evidenceLinks);
+    return Json.from(
+      await post(
+        'event/registrations/${Uri.encodeComponent(registrationId)}/prize/received',
+        {'evidenceLinks': evidenceLinks},
+      ),
+    );
+  }
 
   Future<Json> reportPrizeNotReceived(
     String registrationId,
     String note,
-    String evidenceUrl,
-  ) async => Json.from(
-    await post(
-      'event/registrations/${Uri.encodeComponent(registrationId)}/prize/not-received',
-      {
-        'note': note.trim().isEmpty ? null : note.trim(),
-        'evidenceLinks': [evidenceUrl],
-      },
-    ),
-  );
+    List<String> evidenceLinks,
+  ) async {
+    validatePrizeEvidence(evidenceLinks, dispute: true);
+    if (note.trim().length > 500) {
+      throw ArgumentError('Ghi chú tối đa 500 ký tự.');
+    }
+    return Json.from(
+      await post(
+        'event/registrations/${Uri.encodeComponent(registrationId)}/prize/not-received',
+        {
+          'note': note.trim().isEmpty ? null : note.trim(),
+          'evidenceLinks': evidenceLinks,
+        },
+      ),
+    );
+  }
 }

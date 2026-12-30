@@ -7,6 +7,7 @@ import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
 import '../widgets/activity_widgets.dart';
 import '../widgets/runner_widgets.dart';
+import '../widgets/prize_evidence_gallery.dart';
 
 String complaintStatus(dynamic s) => switch (s.toString().toLowerCase()) {
   'accepted' => 'Đã chấp nhận',
@@ -147,22 +148,11 @@ class ComplaintDetailScreen extends StatelessWidget {
                 ),
             ],
           ),
-          for (final (title, key) in [
-            ('Minh chứng BTC chuyển tiền', 'paymentEvidenceLinks'),
-            ('Minh chứng VĐV báo chưa nhận tiền', 'disputeEvidenceLinks'),
-          ])
-            if ((r[key] as List? ?? []).isNotEmpty)
-              RunnerPanel(
-                title: title,
-                children: [
-                  for (final (index, link) in (r[key] as List).indexed)
-                    OutlinedButton.icon(
-                      onPressed: () => openExternal(context, link as String),
-                      icon: const Icon(Icons.attachment),
-                      label: Text('Bằng chứng ${index + 1}'),
-                    ),
-                ],
-              ),
+          PrizeEvidenceGallery(
+            evidence: r,
+            api: api,
+            refresh: () => api.complaint(id),
+          ),
           RunnerPanel(
             title: 'Phản hồi từ BTC',
             children: [

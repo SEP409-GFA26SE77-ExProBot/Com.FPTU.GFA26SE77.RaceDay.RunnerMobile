@@ -136,6 +136,10 @@ flutter run -d chrome
 
 ## Runner features
 
+- Guest access matches UserWeb: browse events and courses, view published results,
+  search/download/share BIB photos before signing in. Registration, personal
+  activity and photo reports still require login; cancelling login returns to the
+  public screen.
 - Account registration, email OTP verification/resend, password recovery and password change.
 - Event discovery, registration, medical document upload, payment and BIB/QR tickets.
 - Profile editing and avatar upload (JPG/PNG/WEBP/GIF, up to 2MB).
@@ -144,6 +148,11 @@ flutter run -d chrome
 - Event details and tickets link to the published leaderboard and the course map
   for each distance. Registration workflow and race status are displayed separately.
 - Certificates are exported as PNG images after the API confirms eligibility.
+- Prize receipt confirmation requires 1–5 private JPG/PNG/WEBP images (up to 5 MB
+  each). Unreceived-prize reports accept an optional note and optional images.
+  Uploads retain their references for retry, and changed award states require a
+  ticket refresh. Prize and complaint details show the private evidence in-app;
+  expired links are refreshed and storage requests do not include session tokens.
 - Refund requests require the receiving bank, account number and account holder name, alongside the system-error claim. Account numbers remain strings to preserve leading zeroes.
 - Payment history lets the runner add or edit bank details while a refund is `requested`, including automatic/older claims without a bank account. After approval, details are read-only and the status is “Đã duyệt — chờ chuyển khoản”.
 - A refund becomes completed only after the manager confirms the external transfer with a receipt. The runner can view the receipt and approval/transfer times in payment history. A quote or approval alone does not mean money has been transferred.

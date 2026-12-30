@@ -26,7 +26,7 @@ class ApiClient {
           .get(Uri.parse(url), headers: _headers(token))
           .timeout(const Duration(seconds: 120));
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        _handleResponse(response, authenticated: true);
+        _handleResponse(response, authenticated: token.isNotEmpty);
       }
       final type = response.headers['content-type'] ?? '';
       final bytes = response.bodyBytes;
@@ -71,9 +71,11 @@ class ApiClient {
     required String token,
     required String filename,
     required Uint8List bytes,
+    Map<String, String> fields = const {},
   }) {
     final request = http.MultipartRequest('POST', Uri.parse(url))
       ..headers.addAll(_headers(token))
+      ..fields.addAll(fields)
       ..files.add(
         http.MultipartFile.fromBytes(
           'file',
@@ -105,7 +107,10 @@ class ApiClient {
         final stream = await _client.send(request);
         return http.Response.fromStream(stream);
       })().timeout(timeout);
-      return _handleResponse(response, authenticated: token != null);
+      return _handleResponse(
+        response,
+        authenticated: token?.isNotEmpty == true,
+      );
     } on AppException {
       rethrow;
     } on TimeoutException {
@@ -141,12 +146,14 @@ class ApiClient {
       429 => 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.',
       _ => 'Không thể thực hiện yêu cầu (${response.statusCode}).',
     };
+    String? code;
     try {
       final data = jsonDecode(utf8.decode(response.bodyBytes));
       if (data is Map) {
+        code = data['code'] as String?;
         message = (data['error'] ?? data['message'] ?? message).toString();
       }
     } catch (_) {}
-    throw AppException(message, response.statusCode);
+    throw AppException(message, response.statusCode, code);
   }
 }

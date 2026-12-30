@@ -14,17 +14,18 @@ class ResultsHubScreen extends StatelessWidget {
     appBar: AppBar(title: const Text('Kết quả giải chạy')),
     body: Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: FilledButton.icon(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => MyResultsScreen(api: api)),
+        if (api.token.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: FilledButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => MyResultsScreen(api: api)),
+              ),
+              icon: const Icon(Icons.person_outline),
+              label: const Text('Thành tích của tôi'),
             ),
-            icon: const Icon(Icons.person_outline),
-            label: const Text('Thành tích của tôi'),
           ),
-        ),
         Expanded(
           child: ActivityResource<List<Json>>(
             load: api.events,
