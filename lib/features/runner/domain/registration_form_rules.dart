@@ -11,7 +11,7 @@ const medicalOptions = {
   'consciousness': 'Rối loạn tri giác',
   'seizure': 'Co giật',
   'pregnancy': 'Phụ nữ đang mang thai',
-  'none': 'Không mắc bệnh lý đặc biệt',
+  'none': 'Bình thường, không mắc bệnh lý',
 };
 const emergencyRelations = [
   'Ba/Mẹ',
@@ -65,21 +65,8 @@ String normalizeRunnerPhone(String value) => value
     .replaceAll(RegExp(r'[\s.\-()]'), '')
     .replaceFirst(RegExp(r'^\+84'), '0');
 
-String? validateHealthFile(String name, int bytes) {
-  if (!RegExp(r'\.(pdf|jpe?g|png)$', caseSensitive: false).hasMatch(name)) {
-    return 'Chỉ chấp nhận PDF, JPG, PNG.';
-  }
-  if (bytes <= 0) return 'File trống. Vui lòng chọn lại.';
-  if (bytes > 5 * 1024 * 1024) return 'File tối đa 5MB.';
-  return null;
-}
-
 /// Mirrors UserWeb register/page.tsx step validation; API still validates on submit.
-Map<String, String> validateRunnerStep(
-  int step,
-  Json data, {
-  DateTime? today,
-}) {
+Map<String, String> validateRunnerStep(int step, Json data, {DateTime? today}) {
   final errors = <String, String>{};
   String value(String key) => data[key]?.toString().trim() ?? '';
   void field(String key, {bool required = false}) {
@@ -112,8 +99,17 @@ Map<String, String> validateRunnerStep(
     }
   }
   if (step == 2) {
-    for (final key in ['bloodType', 'emergencyName', 'emergencyPhone']) {
+    for (final key in [
+      'bloodType',
+      'medication',
+      'emergencyName',
+      'emergencyPhone',
+    ]) {
       field(key, required: true);
+    }
+    if (value('medication').isEmpty) {
+      errors['medication'] =
+          'Vui lòng nhập thuốc đang dùng, hoặc ghi «Không có».';
     }
     if (value('emergencyPhone').isNotEmpty &&
         normalizeRunnerPhone(value('emergencyPhone')) ==

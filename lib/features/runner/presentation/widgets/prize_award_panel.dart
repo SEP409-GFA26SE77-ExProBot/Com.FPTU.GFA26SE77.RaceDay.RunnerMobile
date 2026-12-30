@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/runner_activity_api.dart';
 import '../../domain/runner_models.dart';
+import '../../domain/prize_evidence.dart';
+import '../screens/prize_evidence_screen.dart';
+import 'prize_evidence_gallery.dart';
 import '../screens/complaints_screen.dart';
 import 'activity_widgets.dart';
 import 'runner_widgets.dart';
@@ -28,76 +31,54 @@ class _PrizeAwardPanelState extends State<PrizeAwardPanel> {
   bool busy = false;
   String? error;
 
-  Future<void> received() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Xác nhận đã nhận tiền thưởng'),
-        content: const Text(
-          'Bạn đã kiểm tra tài khoản và nhận đủ tiền thưởng? Sau khi xác nhận, giải thưởng được đánh dấu hoàn tất và không báo chưa nhận được nữa.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Để sau'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Đã nhận đủ'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+  Future<Json> refreshPrize() async {
+    final latest = await widget.repository.registration(widget.registration.id);
+    final prize = latest.data['prize'];
+    if (mounted) {
+      widget.onChanged(prize is Map ? Json.from(prize) : <String, dynamic>{});
+    }
+    return prize is Map ? Json.from(prize) : <String, dynamic>{};
+  }
+
+  Future<void> evidence({bool dispute = false}) async {
+    if (busy) return;
     setState(() {
       busy = true;
       error = null;
     });
-    try {
-      final next = await widget.api.confirmPrizeReceived(
-        widget.registration.id,
-      );
-      if (mounted) {
-        widget.onChanged(next);
-        activityMessage(context, 'Đã xác nhận nhận tiền thưởng.');
-      }
-    } catch (e) {
-      if (mounted) setState(() => error = e.toString());
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> notReceived() async {
-    final sent = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => ActivityReasonDialog(
-        title: 'Báo chưa nhận tiền thưởng (gửi Manager và BTC)',
-        minLength: 0,
-        maxLength: 500,
-        submit: (note) async {
-          final next = await widget.api.reportPrizeNotReceived(
-            widget.registration.id,
-            note,
-            'https://raceday.site/results/${Uri.encodeComponent(widget.registration.eventId)}',
-          );
-          if (mounted) widget.onChanged(next);
-        },
+    final next = await Navigator.push<Json>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PrizeEvidenceScreen(
+          api: widget.api,
+          registrationId: widget.registration.id,
+          dispute: dispute,
+        ),
       ),
     );
-    if (sent == true && mounted) {
+    if (!mounted) return;
+    if (next != null) {
+      widget.onChanged(next);
       activityMessage(
         context,
-        'Đã gửi báo cáo. Theo dõi phản hồi tại mục Khiếu nại.',
+        dispute
+            ? 'Đã gửi báo cáo. Theo dõi phản hồi tại mục Khiếu nại.'
+            : 'Đã xác nhận nhận tiền thưởng.',
       );
+    }
+    try {
+      await refreshPrize();
+    } catch (e) {
+      if (mounted) setState(() => error = prizeEvidenceError(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final prize = widget.registration.data['prize'] as Map?;
-    if (prize == null || prize['status'] == 'not_eligible') {
+    if (prize == null || prize.isEmpty || prize['status'] == 'not_eligible') {
       return const SizedBox.shrink();
     }
     final account = prize['bankAccountNumber'] as String? ?? '';
@@ -145,7 +126,7 @@ class _PrizeAwardPanelState extends State<PrizeAwardPanel> {
           ),
         if (prize['canSubmitBankAccount'] == true)
           OutlinedButton.icon(
-            onPressed: busy
+            onPressed: busy || error != null
                 ? null
                 : () async {
                     final next = await Navigator.push<Json>(
@@ -159,6 +140,14 @@ class _PrizeAwardPanelState extends State<PrizeAwardPanel> {
                       ),
                     );
                     if (next != null && mounted) widget.onChanged(next);
+                    if (!mounted) return;
+                    try {
+                      await refreshPrize();
+                    } catch (e) {
+                      if (mounted) {
+                        setState(() => error = prizeEvidenceError(e));
+                      }
+                    }
                   },
             icon: const Icon(Icons.account_balance_outlined),
             label: Text(
@@ -167,14 +156,19 @@ class _PrizeAwardPanelState extends State<PrizeAwardPanel> {
                   : 'Sửa tài khoản nhận thưởng',
             ),
           ),
-        if (prize['canConfirmReceived'] == true)
+        if ((prize['amount'] as num? ?? 0) > 0 &&
+            prize['status'] == 'paid' &&
+            prize['canConfirmReceived'] == true)
           FilledButton(
-            onPressed: busy ? null : received,
+            onPressed: busy || error != null ? null : () => evidence(),
             child: Text(busy ? 'Đang xác nhận…' : 'Đã nhận đủ tiền thưởng'),
           ),
-        if (prize['canReportNotReceived'] == true)
+        if ((prize['amount'] as num? ?? 0) > 0 &&
+            prize['canReportNotReceived'] == true)
           OutlinedButton(
-            onPressed: busy ? null : notReceived,
+            onPressed: busy || error != null
+                ? null
+                : () => evidence(dispute: true),
             child: const Text('Chưa nhận được tiền thưởng'),
           ),
         if (prize['status'] == 'not_received') ...[
@@ -194,7 +188,24 @@ class _PrizeAwardPanelState extends State<PrizeAwardPanel> {
             child: const Text('Theo dõi phản hồi tại Khiếu nại'),
           ),
         ],
-        if (error != null) RunnerNotice(error!),
+        if ((prize['amount'] as num? ?? 0) > 0)
+          PrizeEvidenceGallery(
+            evidence: Json.from(prize),
+            api: widget.api,
+            refresh: refreshPrize,
+          ),
+        if (error != null)
+          RunnerNotice(
+            error!,
+            onRetry: () async {
+              try {
+                await refreshPrize();
+                if (mounted) setState(() => error = null);
+              } catch (e) {
+                if (mounted) setState(() => error = prizeEvidenceError(e));
+              }
+            },
+          ),
       ],
     );
   }
@@ -285,6 +296,11 @@ class _PrizeBankScreenState extends State<_PrizeBankScreen> {
         Navigator.pop(context, next);
       }
     } catch (e) {
+      if (mounted && prizeEvidenceNeedsRefresh(e)) {
+        activityMessage(context, prizeEvidenceError(e));
+        Navigator.pop(context);
+        return;
+      }
       if (mounted) setState(() => error = e.toString());
     } finally {
       if (mounted) setState(() => saving = false);

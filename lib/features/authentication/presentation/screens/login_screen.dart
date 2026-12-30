@@ -207,6 +207,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 backgroundColor: AppColors.primaryDark,
               ),
               const SizedBox(height: 16),
+              if (!widget.returnUser)
+                TextButton(
+                  onPressed: () => Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const HomeScreen()),
+                  ),
+                  child: const Text('Khám phá giải chạy không cần đăng nhập'),
+                ),
               const Divider(height: 1, color: AppColors.border),
               const SizedBox(height: 8),
               Wrap(
@@ -247,6 +255,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
 
     return Scaffold(
+      appBar: widget.returnUser ? AppBar(title: const Text('Đăng nhập')) : null,
       backgroundColor: AppColors.surfaceMuted,
       body: SafeArea(
         child: LayoutBuilder(

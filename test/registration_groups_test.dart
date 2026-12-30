@@ -117,8 +117,12 @@ void main() {
         ),
       );
       final members = [
-        {'idNumber': '012345678901', 'isSelf': true},
-        {'idNumber': '012345678902', 'isSelf': false},
+        {'liabilityAccepted': true, 'idNumber': '012345678901', 'isSelf': true},
+        {
+          'liabilityAccepted': true,
+          'idNumber': '012345678902',
+          'isSelf': false,
+        },
       ];
       expect(await api.checkMember('e1', members.first), isNull);
       await api.create('e1', members);
@@ -156,29 +160,41 @@ void main() {
   test('Group limits and normalized duplicate CCCD are rejected', () {
     expect(
       validateGroupMembers([
-        {'idNumber': '123'},
+        {'liabilityAccepted': true, 'idNumber': '123'},
       ]),
       isNotNull,
     );
     expect(
-      validateGroupMembers(List.generate(11, (i) => {'idNumber': '$i'})),
+      validateGroupMembers(
+        List.generate(11, (i) => {'liabilityAccepted': true, 'idNumber': '$i'}),
+      ),
       isNotNull,
     );
     expect(
       validateGroupMembers([
-        {'idNumber': '012.345-678901', 'email': 'a@example.com'},
-        {'idNumber': '012345678901', 'email': 'b@example.com'},
+        {
+          'liabilityAccepted': true,
+          'idNumber': '012.345-678901',
+          'email': 'a@example.com',
+        },
+        {
+          'liabilityAccepted': true,
+          'idNumber': '012345678901',
+          'email': 'b@example.com',
+        },
       ]),
       contains('trùng'),
     );
     expect(
       validateGroupMembers([
         {
+          'liabilityAccepted': true,
           'idNumber': '1',
           'email': 'a@example.com',
           'medicalCodes': ['none'],
         },
         {
+          'liabilityAccepted': true,
           'idNumber': '2',
           'email': 'b@example.com',
           'medicalCodes': ['injury'],
@@ -188,8 +204,8 @@ void main() {
     );
     expect(
       validateGroupMembers([
-        {'idNumber': '1', 'isSelf': true},
-        {'idNumber': '2', 'isSelf': true},
+        {'liabilityAccepted': true, 'idNumber': '1', 'isSelf': true},
+        {'liabilityAccepted': true, 'idNumber': '2', 'isSelf': true},
       ]),
       isNotNull,
     );

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/domain/event_lifecycle.dart';
 import '../../../authentication/domain/entities/user_entity.dart';
+import '../../../authentication/presentation/screens/login_screen.dart';
+import '../../data/runner_repository_impl.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
 import '../widgets/runner_widgets.dart';
@@ -19,13 +21,13 @@ import '../../data/runner_activity_api.dart';
 
 class EventDetailScreen extends StatefulWidget {
   final String eventId;
-  final UserEntity user;
+  final UserEntity? user;
   final RunnerRepository repository;
   final DateTime Function()? clock;
   const EventDetailScreen({
     super.key,
     required this.eventId,
-    required this.user,
+    this.user,
     required this.repository,
     this.clock,
   });
@@ -59,7 +61,9 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     });
     try {
       final detail = await widget.repository.event(widget.eventId);
-      final registrations = await widget.repository.registrations();
+      final registrations = widget.user == null
+          ? <Registration>[]
+          : await widget.repository.registrations();
       if (!mounted || generation != _loadGeneration) return;
       race = detail;
       existing = registrations
@@ -119,6 +123,10 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   }
 
   Future<void> _action() async {
+    if (widget.user == null) {
+      await _login();
+      return;
+    }
     final r = race!;
     if (existing == null && !r.acceptsAt(_now())) {
       setState(() {});
@@ -133,7 +141,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
         MaterialPageRoute(
           builder: (_) => RegistrationDetailScreen(
             registrationId: existing!.id,
-            user: widget.user,
+            user: widget.user!,
             repository: widget.repository,
           ),
         ),
@@ -145,7 +153,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
           builder: (_) => PaymentScreen(
             repository: widget.repository,
             registrationId: existing!.id,
-            user: widget.user,
+            user: widget.user!,
           ),
         ),
       );
@@ -158,7 +166,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
             race: r,
             distance: distance,
             resumeRegistration: existing,
-            user: widget.user,
+            user: widget.user!,
             repository: widget.repository,
           ),
         ),
@@ -169,7 +177,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
           MaterialPageRoute(
             builder: (_) => RegistrationDetailScreen(
               registrationId: created.id,
-              user: widget.user,
+              user: widget.user!,
               repository: widget.repository,
             ),
           ),
@@ -177,6 +185,31 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       }
     }
     if (mounted) {
+      _active = true;
+      await _load();
+    }
+  }
+
+  Future<void> _login() async {
+    _active = false;
+    _boundaryTimer?.cancel();
+    final user = await Navigator.push<UserEntity>(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginScreen(returnUser: true)),
+    );
+    if (!mounted) return;
+    if (user != null) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => EventDetailScreen(
+            eventId: widget.eventId,
+            user: user,
+            repository: RunnerRepositoryImpl(token: user.token),
+          ),
+        ),
+      );
+    } else {
       _active = true;
       await _load();
     }
@@ -242,7 +275,9 @@ class _EventDetailScreenState extends State<EventDetailScreen>
               ),
               onPressed: enabled ? _action : null,
               child: Text(
-                existing == null
+                widget.user == null
+                    ? 'Đăng nhập để đăng ký'
+                    : existing == null
                     ? 'Đăng ký cự ly đã chọn'
                     : existing!.status == 'confirmed'
                     ? 'Xem vé của tôi'
@@ -258,6 +293,10 @@ class _EventDetailScreenState extends State<EventDetailScreen>
               OutlinedButton.icon(
                 key: const Key('register-group'),
                 onPressed: () async {
+                  if (widget.user == null) {
+                    await _login();
+                    return;
+                  }
                   _active = false;
                   _boundaryTimer?.cancel();
                   await Navigator.push(
@@ -265,7 +304,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                     MaterialPageRoute(
                       builder: (_) => GroupRegistrationScreen(
                         race: r,
-                        user: widget.user,
+                        user: widget.user!,
                         repository: widget.repository,
                       ),
                     ),
@@ -416,7 +455,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                         ),
                       RaceKitLink(
                         eventId: r.id,
-                        api: RunnerActivityApi(token: widget.user.token),
+                        api: RunnerActivityApi(token: widget.user?.token ?? ''),
                       ),
                       EventRunnerInfo(race: r),
                       if (r.distances.isNotEmpty)
@@ -457,7 +496,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                                       MaterialPageRoute(
                                         builder: (_) => CourseScreen(
                                           api: RunnerActivityApi(
-                                            token: widget.user.token,
+                                            token: widget.user?.token ?? '',
                                           ),
                                           eventId: r.id,
                                           distanceId: item.id,
@@ -476,7 +515,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                                       MaterialPageRoute(
                                         builder: (_) => LeaderboardScreen(
                                           api: RunnerActivityApi(
-                                            token: widget.user.token,
+                                            token: widget.user?.token ?? '',
                                           ),
                                           eventId: r.id,
                                           eventName: r.name,
@@ -492,19 +531,22 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                             ],
                           ],
                         ),
-                      OutlinedButton.icon(
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => EventReportsScreen(
-                              eventId: r.id,
-                              api: RunnerActivityApi(token: widget.user.token),
+                      if (widget.user != null)
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => EventReportsScreen(
+                                eventId: r.id,
+                                api: RunnerActivityApi(
+                                  token: widget.user?.token ?? '',
+                                ),
+                              ),
                             ),
                           ),
+                          icon: const Icon(Icons.flag_outlined),
+                          label: const Text('Báo cáo vi phạm giải tới RaceDay'),
                         ),
-                        icon: const Icon(Icons.flag_outlined),
-                        label: const Text('Báo cáo vi phạm giải tới RaceDay'),
-                      ),
                       const RunnerTermsLinks(),
                       if (r.organizerName.isNotEmpty ||
                           r.organizerEmail.isNotEmpty ||
