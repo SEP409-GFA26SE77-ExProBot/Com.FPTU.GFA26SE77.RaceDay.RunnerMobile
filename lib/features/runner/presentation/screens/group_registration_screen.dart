@@ -5,6 +5,7 @@ import '../../../authentication/domain/entities/user_entity.dart';
 import '../../data/registration_draft_store.dart';
 import '../../data/registration_groups_api.dart';
 import '../../domain/profile_completeness.dart';
+import '../../domain/registration_form_rules.dart';
 import '../../domain/registration_group.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
@@ -48,7 +49,7 @@ class _GroupRegistrationScreenState extends State<GroupRegistrationScreen> {
       busy = false,
       includeSelf = true,
       selfRegistered = false;
-  bool reviewing = false, liability = false, terms = false, uncertain = false;
+  bool reviewing = false, terms = false, uncertain = false;
   String? selfDistanceId, error;
 
   /// Hồ sơ của trưởng nhóm còn thiếu gì. Đơn đã tạo thì vẫn thanh toán tiếp được.
@@ -117,6 +118,17 @@ class _GroupRegistrationScreenState extends State<GroupRegistrationScreen> {
         members = (draft['members'] as List? ?? [])
             .map((m) => Map<String, dynamic>.from(m as Map))
             .toList();
+        for (final member in members) {
+          final locked = [
+            ...lockedMemberFields(member).keys,
+            // Số giấy tờ của trưởng nhóm lấy theo hồ sơ.
+            if (member['isSelf'] == true) 'idNumber',
+          ];
+          if (validateRunnerStep(1, member, locked: locked).isNotEmpty ||
+              validateRunnerStep(2, member).isNotEmpty) {
+            member.remove('_checked');
+          }
+        }
         includeSelf = draft['includeSelf'] == true;
         selfDistanceId = draft['selfDistanceId'] as String?;
         reviewing = members.isNotEmpty;
@@ -204,8 +216,6 @@ class _GroupRegistrationScreenState extends State<GroupRegistrationScreen> {
       if (data == null) return;
       final next = {...data, 'isSelf': member['isSelf'] == true};
       next.remove('paymentTermsAccepted');
-      next.remove('liabilityAccepted');
-      next.remove('bibName');
       // Keep the edited data when the server rejects a CCCD or the connection fails.
       members[index] = next;
       members[index].remove('_checked');
@@ -263,13 +273,12 @@ class _GroupRegistrationScreenState extends State<GroupRegistrationScreen> {
     final invalid = validateGroupMembers(members);
     if (invalid != null ||
         members.any((m) => m['_checked'] != true) ||
-        !liability ||
         !terms) {
       _fail(
         invalid ??
             (members.any((m) => m['_checked'] != true)
                 ? 'Vui lòng hoàn tất và kiểm tra thông tin từng người.'
-                : 'Vui lòng chấp nhận điều khoản trách nhiệm và thanh toán.'),
+                : 'Vui lòng chấp nhận điều khoản thanh toán.'),
       );
       return;
     }
@@ -581,15 +590,6 @@ class _GroupRegistrationScreenState extends State<GroupRegistrationScreen> {
                           title: 'Xác nhận đăng ký nhóm',
                           children: [
                             const RunnerTermsLinks(),
-                            PledgeCheckbox(
-                              key: const Key('group-liability'),
-                              value: liability,
-                              pledge: groupPledge,
-                              onChanged: busy
-                                  ? null
-                                  : (v) =>
-                                        setState(() => liability = v == true),
-                            ),
                             PledgeCheckbox(
                               key: const Key('group-terms'),
                               value: terms,

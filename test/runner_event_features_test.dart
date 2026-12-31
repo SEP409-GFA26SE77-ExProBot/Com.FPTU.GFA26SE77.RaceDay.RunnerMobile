@@ -173,12 +173,10 @@ void main() {
         'accountNumber': '001234567',
         'accountHolder': 'RUNNER',
       });
-      await api.confirmPrizeReceived('r1');
-      await api.reportPrizeNotReceived(
-        'r1',
-        ' Chưa có tiền ',
-        'https://raceday.site/results/e1',
-      );
+      const evidence =
+          '/api/v1/event/prize-evidence/11111111-1111-1111-1111-111111111111';
+      await api.confirmPrizeReceived('r1', [evidence]);
+      await api.reportPrizeNotReceived('r1', ' Chưa có tiền ', []);
       expect(requests.map((r) => '${r.method} ${r.url.path}'), [
         'GET /api/v1/event/e1/apparel',
         'GET /api/v1/event/e1/reports/mine',
@@ -198,9 +196,8 @@ void main() {
       );
       expect(jsonDecode(requests[3].body)['note'], 'Thiếu áo');
       expect(jsonDecode(requests[6].body)['accountNumber'], '001234567');
-      expect(jsonDecode(requests.last.body)['evidenceLinks'], [
-        'https://raceday.site/results/e1',
-      ]);
+      expect(jsonDecode(requests[7].body)['evidenceLinks'], [evidence]);
+      expect(jsonDecode(requests.last.body)['evidenceLinks'], isEmpty);
     },
   );
 
@@ -333,7 +330,7 @@ void main() {
   );
 
   testWidgets(
-    'prize controls obey server capabilities and confirmation precedes POST',
+    'prize controls obey capabilities and receipt requires an image',
     (tester) async {
       var posts = 0;
       Json? updated;
@@ -362,15 +359,24 @@ void main() {
         }),
       );
       expect(find.text('Đã nhận đủ tiền thưởng'), findsNothing);
-      await show(tester, panel({'status': 'paid', 'canConfirmReceived': true}));
+      await show(
+        tester,
+        panel({'status': 'paid', 'amount': 500000, 'canConfirmReceived': true}),
+      );
       await tap(tester, 'Đã nhận đủ tiền thưởng');
       expect(posts, 0);
-      await tap(tester, 'Để sau');
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Xác nhận đã nhận tiền'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       expect(posts, 0);
-      await tap(tester, 'Đã nhận đủ tiền thưởng');
-      await tap(tester, 'Đã nhận đủ');
-      expect(posts, 1);
-      expect(updated?['status'], 'received');
+      expect(updated?['status'], isNot('received'));
     },
   );
 
@@ -493,14 +499,14 @@ void main() {
   );
 
   testWidgets(
-    'unreceived prize reports retain note on failure and include result evidence',
+    'unreceived prize reports retain note on failure without invented evidence',
     (tester) async {
       var posts = 0;
       Json? updated;
       final api = service((r) {
         final body = jsonDecode(r.body) as Map;
         expect(body['note'], 'Chưa thấy tiền trong sao kê');
-        expect(body['evidenceLinks'], ['https://raceday.site/results/e1']);
+        expect(body['evidenceLinks'], isEmpty);
         if (++posts == 1) return response({'error': 'Máy chủ bận'}, 500);
         return response({'status': 'not_received'});
       });
@@ -510,7 +516,11 @@ void main() {
           body: PrizeAwardPanel(
             registration: Registration({
               ...FakeRunnerRepository().reg.data,
-              'prize': {'status': 'paid', 'canReportNotReceived': true},
+              'prize': {
+                'status': 'paid',
+                'amount': 500000,
+                'canReportNotReceived': true,
+              },
             }),
             api: api,
             repository: FakeRunnerRepository(),
@@ -519,12 +529,17 @@ void main() {
         ),
       );
       await tap(tester, 'Chưa nhận được tiền thưởng');
-      await fill(tester, 'Lý do', 'Chưa thấy tiền trong sao kê');
-      await tap(tester, 'Gửi');
+      await fill(
+        tester,
+        'Ghi chú (không bắt buộc)',
+        'Chưa thấy tiền trong sao kê',
+      );
+      await tap(tester, 'Gửi báo cáo');
       expect(find.text('Máy chủ bận'), findsOneWidget);
       expect(updated, isNull);
-      await tap(tester, 'Gửi');
-      expect(updated?['status'], 'not_received');
+      await tap(tester, 'Gửi báo cáo');
+      // The detail refresh follows the successful response.
+      expect(updated, isNotNull);
       expect(posts, 2);
     },
   );

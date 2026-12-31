@@ -94,7 +94,17 @@ class Registration {
   String? get eventCancellationReason =>
       data['eventCancellationReason'] as String?;
   String get eventName => data['eventName'] as String? ?? 'Giải chạy';
-  String get distanceLabel => data['distanceLabel'] as String? ?? '';
+  String get distanceLabel {
+    final label = data['distanceLabel'] as String?;
+    if (label != null && label.trim().isNotEmpty) return label;
+    final name = data['distanceName'] as String? ?? '';
+    final km = data['distanceKm'] as num?;
+    return [
+      if (name.trim().isNotEmpty) name,
+      if (km != null) '${km == km.roundToDouble() ? km.toInt() : km} km',
+    ].join(' · ');
+  }
+
   String? get raceDate => data['raceDate'] as String?;
   String get fullName => data['fullName'] as String? ?? '';
   bool get isProxy => data['isProxy'] == true;
@@ -109,7 +119,8 @@ class Registration {
   String? get bib => data['bibNumber'] as String?;
   String? get ticketCode => data['ticketCode'] as String?;
   String? get rejectionReason => data['rejectionReason'] as String?;
-  double? get price => (data['price'] as num?)?.toDouble();
+  double? get price =>
+      ((data['price'] ?? data['distancePrice']) as num?)?.toDouble();
   String get currency => data['currency'] as String? ?? 'VND';
   DateTime? get checkedInAt =>
       DateTime.tryParse(data['checkedInAtUtc']?.toString() ?? '');

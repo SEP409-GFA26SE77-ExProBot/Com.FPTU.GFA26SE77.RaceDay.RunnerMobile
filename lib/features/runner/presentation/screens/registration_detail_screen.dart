@@ -443,22 +443,23 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                                     ),
                                   ),
                                 ),
-                              TextButton.icon(
-                                icon: const Icon(Icons.support_agent),
-                                label: const Text('Gửi khiếu nại'),
-                                onPressed: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => CreateComplaintScreen(
-                                      api: RunnerActivityApi(
-                                        token: widget.user.token,
+                              if (['confirmed', 'finished'].contains(r.status))
+                                TextButton.icon(
+                                  icon: const Icon(Icons.support_agent),
+                                  label: const Text('Gửi khiếu nại'),
+                                  onPressed: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => CreateComplaintScreen(
+                                        api: RunnerActivityApi(
+                                          token: widget.user.token,
+                                        ),
+                                        repository: widget.repository,
+                                        initial: r,
                                       ),
-                                      repository: widget.repository,
-                                      initial: r,
                                     ),
                                   ),
                                 ),
-                              ),
                             ],
                           ),
                         ],
@@ -589,7 +590,10 @@ class _TicketPanelState extends State<_TicketPanel> {
     try {
       await widget.activate();
       if (mounted) {
-        activityMessage(context, 'Mã QR đã sẵn sàng. Đưa mã cho nhân viên quét.');
+        activityMessage(
+          context,
+          'Mã QR đã sẵn sàng. Đưa mã cho nhân viên quét.',
+        );
       }
     } catch (e) {
       if (!mounted) return;

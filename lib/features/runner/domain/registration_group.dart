@@ -94,9 +94,9 @@ class MemberLookup {
 Map<String, String> lockedMemberFields(Json member) =>
     Map<String, String>.from(member['_locked'] as Map? ?? const {});
 
-/// Nội dung gửi khi tạo đơn: bỏ các khóa chỉ dùng trong app (bắt đầu bằng `_`).
-Json groupMemberInput(Json member) =>
-    Json.from(member)..removeWhere((key, _) => key.startsWith('_'));
+/// Nội dung gửi khi tạo đơn: bỏ các khóa chỉ dùng trong app (bắt đầu bằng `_`) và lời cam kết đã xác nhận.
+Json groupMemberInput(Json member) => Json.from(member)
+  ..removeWhere((key, _) => key.startsWith('_') || key == 'liabilityAccepted');
 
 String? validateGroupMembers(List<Json> members) {
   if (members.length < 2 || members.length > 10) {
@@ -111,6 +111,9 @@ String? validateGroupMembers(List<Json> members) {
     final id = normalizeGroupIdNumber(members[i]['idNumber']?.toString() ?? '');
     if (id.isEmpty && !lockedMemberFields(members[i]).containsKey('idNumber')) {
       return 'Vui lòng hoàn tất thông tin người ${i + 1}.';
+    }
+    if (members[i]['liabilityAccepted'] != true) {
+      return 'Vui lòng xác nhận cam kết cho người ${i + 1}.';
     }
     if (hasMedicalCondition(
       registrationMedicalCodes(members[i]['medicalCodes']),

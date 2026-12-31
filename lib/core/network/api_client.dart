@@ -26,7 +26,7 @@ class ApiClient {
           .get(Uri.parse(url), headers: _headers(token))
           .timeout(const Duration(seconds: 120));
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        _handleResponse(response, authenticated: true);
+        _handleResponse(response, authenticated: token.isNotEmpty);
       }
       final type = response.headers['content-type'] ?? '';
       final bytes = response.bodyBytes;
@@ -107,7 +107,10 @@ class ApiClient {
         final stream = await _client.send(request);
         return http.Response.fromStream(stream);
       })().timeout(timeout);
-      return _handleResponse(response, authenticated: token != null);
+      return _handleResponse(
+        response,
+        authenticated: token?.isNotEmpty == true,
+      );
     } on AppException {
       rethrow;
     } on TimeoutException {

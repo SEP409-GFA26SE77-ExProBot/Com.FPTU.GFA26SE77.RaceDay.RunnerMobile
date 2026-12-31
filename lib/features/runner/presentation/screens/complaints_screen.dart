@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/runner_activity_api.dart';
+import '../../domain/complaint_categories.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
 import '../widgets/activity_widgets.dart';
 import '../widgets/runner_widgets.dart';
+import '../widgets/prize_evidence_gallery.dart';
 
 String complaintStatus(dynamic s) => switch (s.toString().toLowerCase()) {
   'accepted' => 'Đã chấp nhận',
@@ -79,6 +81,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('${r['eventName']}'),
+                  Text(complaintCategoryLabel(r['category'] as String?)),
                   const SizedBox(height: 6),
                   StatusPill(complaintStatus(r['status'])),
                 ],
@@ -125,6 +128,10 @@ class ComplaintDetailScreen extends StatelessWidget {
               StatusPill(complaintStatus(r['status'])),
               infoLine('Giải', r['eventName'] as String?),
               infoLine('Cự ly', r['distanceName'] as String?),
+              infoLine(
+                'Danh mục',
+                complaintCategoryLabel(r['category'] as String?),
+              ),
               infoLine('Nội dung', r['content'] as String?),
               infoLine(
                 'Ngày gửi',
@@ -140,6 +147,11 @@ class ComplaintDetailScreen extends StatelessWidget {
                   label: Text('Bằng chứng ${index + 1}'),
                 ),
             ],
+          ),
+          PrizeEvidenceGallery(
+            evidence: r,
+            api: api,
+            refresh: () => api.complaint(id),
           ),
           RunnerPanel(
             title: 'Phản hồi từ BTC',
@@ -176,6 +188,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
       content = TextEditingController(),
       evidence = TextEditingController();
   Registration? selected;
+  String? category;
   bool busy = false;
   String? error;
   @override
@@ -192,13 +205,16 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
     final rows = (await widget.repository.registrations())
         .where(
           (r) =>
+              ['confirmed', 'finished'].contains(r.status.toLowerCase()) &&
               (widget.initialEventId == null ||
                   r.eventId == widget.initialEventId) &&
               (widget.initialDistanceId == null ||
-                  r.distanceId == widget.initialDistanceId),
+                  r.distanceId == widget.initialDistanceId) &&
+              (widget.initial == null || r.eventId == widget.initial!.eventId),
         )
         .toList();
     selected =
+        rows.where((r) => r.id == selected?.id).firstOrNull ??
         rows.where((r) => r.id == widget.initial?.id).firstOrNull ??
         rows.firstOrNull;
     return rows;
@@ -236,6 +252,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
         title.text,
         content.text,
         links,
+        category: category!,
       );
       if (mounted) {
         activityMessage(context, 'Đã gửi khiếu nại.');
@@ -256,7 +273,11 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
       load: load,
       builder: (rows, reload) {
         if (rows.isEmpty) {
-          return const Center(child: RunnerNotice('Bạn chưa có đăng ký giải.'));
+          return const Center(
+            child: RunnerNotice(
+              'Chỉ có thể gửi khiếu nại cho cự ly bạn đã được xác nhận hoặc đã hoàn thành.',
+            ),
+          );
         }
         return Column(
           children: [
@@ -294,6 +315,36 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
                                         (r) => r.id == v,
                                       ),
                                     ),
+                            ),
+                            const SizedBox(height: 16),
+                            DropdownButtonFormField<String>(
+                              key: const Key('complaint-category'),
+                              initialValue: category,
+                              isExpanded: true,
+                              decoration: AppTheme.formField(
+                                'Danh mục khiếu nại',
+                              ),
+                              items: complaintCategories.entries
+                                  .map(
+                                    (entry) => DropdownMenuItem(
+                                      value: entry.key,
+                                      child: Text(
+                                        entry.value,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: busy
+                                  ? null
+                                  : (value) => setState(() => category = value),
+                              validator: (value) => value == null
+                                  ? 'Vui lòng chọn danh mục khiếu nại.'
+                                  : null,
+                            ),
+                            const SizedBox(height: 16),
+                            const Text(
+                              'Khiếu nại này gửi tới BTC. Vấn đề an toàn, lừa đảo hoặc thông tin sai gửi qua Báo cáo vi phạm giải; lỗi thanh toán gửi yêu cầu hoàn tiền trong Lịch sử thanh toán. Khiếu nại ảnh gửi tại chi tiết ảnh.',
                             ),
                             const SizedBox(height: 16),
                             TextFormField(

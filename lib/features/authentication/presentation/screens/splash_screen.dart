@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../controller/auth_controller.dart';
-import 'login_screen.dart';
 import '../../../runner/data/ticket_claim_api.dart';
 import '../../../runner/presentation/screens/ticket_claim_screen.dart';
 import '../../../home/presentation/screens/home_screen.dart';
@@ -60,7 +59,7 @@ class _SplashScreenState extends State<SplashScreen>
     } else {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        MaterialPageRoute(builder: (_) => const HomeScreen()),
       );
     }
   }

@@ -16,6 +16,8 @@ import '../../../runner/presentation/screens/event_detail_screen.dart';
 import '../../../runner/presentation/screens/registration_list_screen.dart';
 import '../../../runner/presentation/screens/runner_profile_screen.dart';
 import '../../../runner/presentation/screens/runner_activity_screen.dart';
+import '../../../runner/presentation/screens/photos_screen.dart';
+import '../../../runner/presentation/screens/results_hub_screen.dart';
 import '../../../runner/presentation/widgets/runner_widgets.dart';
 import '../controller/home_controller.dart';
 import '../models/home_filter_selection.dart';
@@ -31,13 +33,13 @@ import '../../../runner/data/runner_activity_api.dart';
 import '../../../notifications/presentation/runner_notification_destination.dart';
 
 class HomeScreen extends StatefulWidget {
-  final UserEntity user;
+  final UserEntity? user;
   final HomeController? controller;
   final RunnerRepository? repository;
   final RunnerActivityApi? activityApi;
   const HomeScreen({
     super.key,
-    required this.user,
+    this.user,
     this.controller,
     this.repository,
     this.activityApi,
@@ -62,19 +64,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     TicketClaimLinks.pending.addListener(_openPendingClaim);
     WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingClaim());
     WidgetsBinding.instance.addObserver(this);
-    controller = widget.controller ?? HomeController(token: widget.user.token);
+    controller =
+        widget.controller ?? HomeController(token: widget.user?.token ?? '');
     repository =
-        widget.repository ?? RunnerRepositoryImpl(token: widget.user.token);
+        widget.repository ??
+        RunnerRepositoryImpl(token: widget.user?.token ?? '');
     controller.addListener(_changed);
     controller.fetchEvents();
     PaymentCallbacks.pendingReturn.addListener(_paymentReturn);
     WidgetsBinding.instance.addPostFrameCallback((_) => _paymentReturn());
-    notifications = NotificationsApi(token: widget.user.token);
+    notifications = NotificationsApi(token: widget.user?.token ?? '');
     PushNotifications.instance.addListener(_pushUpdated);
     PushNotifications.instance.pendingOpen.addListener(_notificationOpened);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      unawaited(PushNotifications.instance.activate(widget.user));
+      if (!mounted || widget.user == null) return;
+      unawaited(PushNotifications.instance.activate(widget.user!));
       _refreshNotifications();
       _notificationOpened();
     });
@@ -88,7 +92,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void _pushUpdated() => _refreshNotifications();
 
   Future<void> _refreshNotifications() async {
-    if (_loadingNotifications || !mounted) return;
+    if (_loadingNotifications || !mounted || widget.user == null) return;
     _loadingNotifications = true;
     try {
       final page = await notifications.list();
@@ -102,7 +106,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _notificationOpened() {
     final data = PushNotifications.instance.pendingOpen.value;
-    if (data == null || !mounted) return;
+    if (data == null || !mounted || widget.user == null) return;
     PushNotifications.instance.pendingOpen.value = null;
     _openNotification(data);
   }
@@ -119,7 +123,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openNotification(Map<String, dynamic> data) async {
-    if (!mounted) return;
+    if (!mounted || widget.user == null) return;
     final target = NotificationTarget.fromData(data);
     if (target.route == NotificationRoute.inbox) {
       if (ModalRoute.of(context)?.isCurrent == true) await _openNotifications();
@@ -130,9 +134,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     } else {
       final screen = runnerNotificationDestination(
         target,
-        user: widget.user,
+        user: widget.user!,
         repository: repository,
-        api: widget.activityApi ?? RunnerActivityApi(token: widget.user.token),
+        api:
+            widget.activityApi ??
+            RunnerActivityApi(token: widget.user?.token ?? ''),
       );
       if (screen != null) {
         controller.setActive(false);
@@ -151,7 +157,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _paymentReturn() {
-    if (!mounted) return;
+    if (!mounted || widget.user == null) return;
     final id = PaymentCallbacks.pendingReturn.value;
     if (id == null) return;
     PaymentCallbacks.pendingReturn.value = null;
@@ -162,7 +168,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       MaterialPageRoute(
         builder: (_) => RegistrationDetailScreen(
           registrationId: id,
-          user: widget.user,
+          user: widget.user!,
           repository: repository,
         ),
       ),
@@ -171,6 +177,70 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _changed() {
     if (mounted) setState(() {});
+  }
+
+  Future<void> _login() async {
+    controller.setActive(false);
+    final user = await Navigator.push<UserEntity>(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginScreen(returnUser: true)),
+    );
+    if (!mounted) return;
+    if (user != null) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => HomeScreen(user: user)),
+      );
+    } else {
+      controller.setActive(tab == 0);
+    }
+  }
+
+  Widget _publicActivity() {
+    final api = widget.activityApi ?? RunnerActivityApi(token: '');
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        RunnerListCard(
+          title: 'Ảnh sự kiện',
+          icon: Icons.photo_library_outlined,
+          subtitle: const Text('Tìm ảnh theo BIB, tải và chia sẻ ảnh'),
+          onTap: () =>
+              _openPublic(PhotosScreen(api: api, repository: repository)),
+        ),
+        RunnerListCard(
+          title: 'Kết quả giải chạy',
+          icon: Icons.emoji_events_outlined,
+          subtitle: const Text('Xem bảng xếp hạng đã công bố'),
+          onTap: () => _openPublic(ResultsHubScreen(api: api)),
+        ),
+        OutlinedButton(
+          onPressed: _login,
+          child: const Text('Đăng nhập để xem hoạt động cá nhân'),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openPublic(Widget screen) async {
+    controller.setActive(false);
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    if (!mounted) return;
+    await _restoreGuestSession();
+    if (mounted) controller.setActive(tab == 0);
+  }
+
+  Future<void> _restoreGuestSession() async {
+    if (widget.user != null) return;
+    final auth = AuthController();
+    final user = await auth.checkSavedSession();
+    auth.dispose();
+    if (mounted && user != null) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => HomeScreen(user: user)),
+      );
+    }
   }
 
   void _openPendingClaim() {
@@ -232,7 +302,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.resumed && widget.user != null) {
       _refreshNotifications();
       unawaited(PushNotifications.instance.enable());
     }
@@ -256,6 +326,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
       ),
     );
+    if (!mounted) return;
+    await _restoreGuestSession();
     if (!mounted) return;
     controller.setActive(tab == 0);
     await controller.fetchEvents();
@@ -380,32 +452,41 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
-        title: const BrandLogo(iconSize: 18, fontSize: 20),
+        title: const FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: BrandLogo(iconSize: 18, fontSize: 20),
+        ),
         actions: [
-          IconButton(
-            tooltip: 'Thông báo',
-            onPressed: _openNotifications,
-            icon: Badge(
-              isLabelVisible: unreadNotifications > 0,
-              label: Text(
-                unreadNotifications > 99 ? '99+' : '$unreadNotifications',
+          if (widget.user == null)
+            TextButton(onPressed: _login, child: const Text('Đăng nhập')),
+          if (widget.user != null)
+            IconButton(
+              tooltip: 'Thông báo',
+              onPressed: _openNotifications,
+              icon: Badge(
+                isLabelVisible: unreadNotifications > 0,
+                label: Text(
+                  unreadNotifications > 99 ? '99+' : '$unreadNotifications',
+                ),
+                child: const Icon(Icons.notifications_outlined),
               ),
-              child: const Icon(Icons.notifications_outlined),
             ),
-          ),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 120),
-            child: Text(
-              widget.user.fullName ?? widget.user.username,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+          if (widget.user != null)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 120),
+              child: Text(
+                widget.user!.fullName ?? widget.user!.username,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-          ),
-          IconButton(
-            onPressed: _logout,
-            tooltip: 'Đăng xuất',
-            icon: const Icon(Icons.logout),
-          ),
+          if (widget.user != null)
+            IconButton(
+              onPressed: _logout,
+              tooltip: 'Đăng xuất',
+              icon: const Icon(Icons.logout),
+            ),
         ],
       ),
       bottomNavigationBar: DecoratedBox(
@@ -419,6 +500,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           indicatorColor: AppColors.primaryLight,
           selectedIndex: tab,
           onDestinationSelected: (i) {
+            if (widget.user == null && (i == 1 || i == 3)) {
+              _login();
+              return;
+            }
             setState(() => tab = i);
             controller.setActive(i == 0);
             if (i == 0) controller.fetchEvents();
@@ -458,13 +543,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           constraints: const BoxConstraints(maxWidth: 900),
           child: tab == 1
               ? RegistrationListScreen(
-                  user: widget.user,
+                  user: widget.user!,
                   repository: repository,
                 )
+              : tab == 2 && widget.user == null
+              ? _publicActivity()
               : tab == 2
-              ? RunnerActivityScreen(user: widget.user, repository: repository)
+              ? RunnerActivityScreen(user: widget.user!, repository: repository)
               : tab == 3
-              ? RunnerProfileScreen(user: widget.user, repository: repository)
+              ? RunnerProfileScreen(user: widget.user!, repository: repository)
               : controller.isInitialLoading
               ? const Center(child: CircularProgressIndicator())
               : controller.error != null && controller.allEvents.isEmpty

@@ -5,8 +5,11 @@ import 'package:share_plus/share_plus.dart';
 import '../runner_exports.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../authentication/domain/entities/user_entity.dart';
+import '../../../authentication/presentation/screens/login_screen.dart';
 import '../../data/runner_activity_api.dart';
 import '../../domain/runner_models.dart';
+import '../../domain/photo_search.dart';
 import '../../domain/runner_repository.dart';
 import '../widgets/activity_widgets.dart';
 import '../widgets/runner_widgets.dart';
@@ -47,9 +50,12 @@ class _PhotosScreenState extends State<PhotosScreen> {
     ({List<Json> events, List<Registration> registrations, String? warning})
   >
   load() async {
-    final registrations = (await widget.repository.registrations())
-        .where((r) => r.bib?.isNotEmpty ?? false)
-        .toList();
+    final registrations =
+        (widget.api.token.isEmpty
+                ? <Registration>[]
+                : await widget.repository.registrations())
+            .where((r) => r.bib?.isNotEmpty ?? false)
+            .toList();
     final options = <String, Json>{
       for (final r in registrations)
         r.eventId: {'id': r.eventId, 'name': r.eventName},
@@ -137,14 +143,19 @@ class _PhotosScreenState extends State<PhotosScreen> {
 
   void search() {
     if (busy) return;
-    if (selectedEvent == null || bib.text.trim().isEmpty) {
+    final bibs = photoSearchBibs(bib.text);
+    if (selectedEvent == null || bibs.isEmpty) {
       setState(() => searchError = 'Chọn giải và nhập số BIB.');
+      return;
+    }
+    if (bibs.length > 25) {
+      setState(() => searchError = 'Tìm tối đa 25 số BIB mỗi lần.');
       return;
     }
     setState(() {
       selected.clear();
       searchedEvent = selectedEvent;
-      searchedBib = bib.text.trim();
+      searchedBib = bibs.join(', ');
       page = 1;
       revision++;
       searchError = null;
@@ -235,18 +246,19 @@ class _PhotosScreenState extends State<PhotosScreen> {
       appBar: AppBar(
         title: const Text('Ảnh sự kiện'),
         actions: [
-          IconButton(
-            tooltip: 'Khiếu nại ảnh của tôi',
-            icon: const Icon(Icons.report_outlined),
-            onPressed: busy
-                ? null
-                : () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => PhotoDisputesScreen(api: widget.api),
+          if (widget.api.token.isNotEmpty)
+            IconButton(
+              tooltip: 'Khiếu nại ảnh của tôi',
+              icon: const Icon(Icons.report_outlined),
+              onPressed: busy
+                  ? null
+                  : () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PhotoDisputesScreen(api: widget.api),
+                      ),
                     ),
-                  ),
-          ),
+            ),
         ],
       ),
       body:
@@ -301,11 +313,36 @@ class _PhotosScreenState extends State<PhotosScreen> {
                     TextField(
                       controller: bib,
                       enabled: !busy,
-                      decoration: AppTheme.formField('Số BIB'),
+                      decoration: AppTheme.formField(
+                        'Số BIB',
+                        helperText:
+                            'Nhập nhiều BIB cách nhau bằng dấu phẩy hoặc chấm phẩy (tối đa 25).',
+                      ),
                       textInputAction: TextInputAction.search,
                       onSubmitted: (_) => search(),
                       onChanged: (_) => setState(clearResults),
                     ),
+                    if (options.registrations
+                            .where((r) => r.eventId == selectedEvent)
+                            .map((r) => r.bib!.trim().toUpperCase())
+                            .toSet()
+                            .length >
+                        1)
+                      TextButton.icon(
+                        onPressed: busy
+                            ? null
+                            : () {
+                                bib.text = options.registrations
+                                    .where((r) => r.eventId == selectedEvent)
+                                    .map((r) => r.bib!.trim().toUpperCase())
+                                    .toSet()
+                                    .take(25)
+                                    .join(', ');
+                                search();
+                              },
+                        icon: const Icon(Icons.groups_outlined),
+                        label: const Text('Tìm ảnh cả nhóm / đăng ký hộ'),
+                      ),
                     if (searchError != null)
                       Text(
                         searchError!,
@@ -552,16 +589,25 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
   }
 
   Future<void> report() async {
+    var api = widget.api;
+    if (api.token.isEmpty) {
+      final user = await Navigator.push<UserEntity>(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginScreen(returnUser: true)),
+      );
+      if (!mounted || user == null) return;
+      api = RunnerActivityApi(token: user.token);
+    }
     final sent = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => ActivityReasonDialog(
-        title: 'Báo ảnh sai BIB',
-        submit: (reason) => widget.api.reportPhoto(widget.photoId, reason),
-      ),
+      builder: (_) => _PhotoDisputeDialog(api: api, photoId: widget.photoId),
     );
     if (sent == true && mounted) {
-      activityMessage(context, 'Đã gửi báo cáo. Photographer sẽ kiểm tra lại.');
+      activityMessage(
+        context,
+        'Đã gửi khiếu nại ảnh. Photographer sẽ kiểm tra; BTC nhận bản sao.',
+      );
       Navigator.pop(context);
     }
   }
@@ -655,25 +701,174 @@ class PhotoDisputesScreen extends StatelessWidget {
                 _ => 'Chờ xử lý',
               },
               children: [
+                StatusPill(
+                  r['kind'] == 'removal'
+                      ? 'Yêu cầu gỡ ảnh'
+                      : 'Sai BIB / nhầm ảnh',
+                ),
                 Text(r['reason'] as String),
                 infoLine('Phản hồi', r['reviewNote'] as String?),
-                TextButton(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => PhotoDetailScreen(
-                        api: api,
-                        photoId: r['photoId'] as String,
+                infoLine(
+                  'Ngày gửi',
+                  localTime(DateTime.tryParse('${r['createdAtUtc'] ?? ''}')),
+                ),
+                if (r['reviewedAtUtc'] != null)
+                  infoLine(
+                    'Ngày xử lý',
+                    localTime(DateTime.tryParse('${r['reviewedAtUtc']}')),
+                  ),
+                if (!(r['kind'] == 'removal' && r['status'] != 'rejected'))
+                  TextButton(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PhotoDetailScreen(
+                          api: api,
+                          photoId: r['photoId'] as String,
+                        ),
                       ),
                     ),
+                    child: const Text('Xem ảnh'),
                   ),
-                  child: const Text('Xem ảnh'),
-                ),
               ],
             ),
           ),
         ],
       ),
+    ),
+  );
+}
+
+class _PhotoDisputeDialog extends StatefulWidget {
+  final RunnerActivityApi api;
+  final String photoId;
+  const _PhotoDisputeDialog({required this.api, required this.photoId});
+
+  @override
+  State<_PhotoDisputeDialog> createState() => _PhotoDisputeDialogState();
+}
+
+class _PhotoDisputeDialogState extends State<_PhotoDisputeDialog> {
+  static const presets = {
+    'wrong_bib': 'BIB trên ảnh không phải của tôi',
+    'not_me': 'Không phải tôi trong ảnh',
+    'privacy': 'Yêu cầu gỡ ảnh (lý do riêng tư)',
+    'other': 'Lý do khác',
+  };
+  final note = TextEditingController();
+  final form = GlobalKey<FormState>();
+  String preset = 'wrong_bib';
+  String? error;
+  bool busy = false;
+
+  @override
+  void dispose() {
+    note.dispose();
+    super.dispose();
+  }
+
+  Future<void> send() async {
+    if (busy || !form.currentState!.validate()) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    final extra = note.text.trim();
+    final reason = preset == 'other'
+        ? extra
+        : '${presets[preset]}${extra.isEmpty ? '' : '. $extra'}';
+    try {
+      await widget.api.reportPhoto(
+        widget.photoId,
+        reason,
+        kind: preset == 'privacy' ? 'removal' : 'wrong-tag',
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !busy,
+    child: AlertDialog(
+      title: const Text('Báo cáo vấn đề với ảnh'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: preset,
+                isExpanded: true,
+                decoration: AppTheme.formField('Lý do'),
+                items: presets.entries
+                    .map(
+                      (entry) => DropdownMenuItem(
+                        value: entry.key,
+                        child: Text(
+                          entry.value,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    )
+                    .toList(),
+                onChanged: busy
+                    ? null
+                    : (value) => setState(() => preset = value!),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: note,
+                enabled: !busy,
+                maxLength: 1000,
+                maxLines: 3,
+                decoration: AppTheme.formField(
+                  preset == 'other'
+                      ? 'Mô tả chi tiết'
+                      : 'Ghi chú thêm (tuỳ chọn)',
+                ),
+                validator: (value) =>
+                    preset == 'other' && (value?.trim().length ?? 0) < 8
+                    ? 'Nhập lý do chi tiết (ít nhất 8 ký tự).'
+                    : null,
+              ),
+              Text(
+                preset == 'privacy'
+                    ? 'Ảnh được tạm ẩn trong lúc chờ. Photographer duyệt thì ảnh bị gỡ khỏi thư viện công khai; từ chối thì ảnh hiển thị lại. BTC cũng nhận được khiếu nại này.'
+                    : 'Photographer sẽ kiểm tra BIB và xử lý khiếu nại. BTC cũng nhận được khiếu nại này.',
+              ),
+              if (error != null)
+                Text(
+                  error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: busy ? null : () => Navigator.pop(context),
+          child: const Text('Đóng'),
+        ),
+        FilledButton(
+          onPressed: busy ? null : send,
+          child: Text(
+            busy
+                ? 'Đang gửi…'
+                : preset == 'privacy'
+                ? 'Gửi yêu cầu gỡ ảnh'
+                : 'Gửi khiếu nại',
+          ),
+        ),
+      ],
     ),
   );
 }

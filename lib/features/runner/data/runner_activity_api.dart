@@ -3,6 +3,8 @@ import '../../../core/constants/api_endpoints.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/errors/app_exceptions.dart';
 import '../domain/leaderboard_page.dart';
+import '../domain/photo_search.dart';
+import '../domain/prize_evidence.dart';
 import '../domain/runner_models.dart';
 
 class ActivityPage {
@@ -62,8 +64,13 @@ class RunnerActivityApi {
   Future<dynamic> post(String path, Json body) =>
       client.post(url(path), token: token, body: body);
 
-  Future<Uint8List> kitPhoto(String registrationId) => client.imageBytes(
-    url('event/registrations/${Uri.encodeComponent(registrationId)}/kit/photo'),
+  Future<Uint8List> kitPhoto(
+    String registrationId, {
+    bool resolution = false,
+  }) => client.imageBytes(
+    url(
+      'event/registrations/${Uri.encodeComponent(registrationId)}/${resolution ? 'kit-support' : 'kit'}/photo',
+    ),
     token: token,
   );
 
@@ -105,27 +112,39 @@ class RunnerActivityApi {
     String eventId,
     String bib, {
     int page = 1,
-  }) async => ActivityPage.fromJson(
-    Json.from(
-      await get('photo/photos', {
-        'eventId': eventId,
-        'bib': bib.trim(),
-        'page': '$page',
-        'pageSize': '20',
-      }),
-    ),
-    page,
-    20,
-  );
+  }) async {
+    final bibs = photoSearchBibs(bib);
+    if (bibs.isEmpty || bibs.length > 25) {
+      throw ArgumentError('Nhập từ 1 đến 25 số BIB.');
+    }
+    return ActivityPage.fromJson(
+      Json.from(
+        await get('photo/photos', {
+          'eventId': eventId,
+          if (bibs.length > 1) 'bibs': bibs.join(',') else 'bib': bibs.single,
+          'page': '$page',
+          'pageSize': '20',
+        }),
+      ),
+      page,
+      20,
+    );
+  }
+
   Future<Json> photo(String id) async =>
       Json.from(await get('photo/photos/${Uri.encodeComponent(id)}'));
   Future<Uint8List> downloadPhoto(String id) => client.imageBytes(
     url('photo/photos/${Uri.encodeComponent(id)}/download'),
     token: token,
   );
-  Future<void> reportPhoto(String id, String reason) async {
+  Future<void> reportPhoto(
+    String id,
+    String reason, {
+    String kind = 'wrong-tag',
+  }) async {
     await post('photo/photos/${Uri.encodeComponent(id)}/disputes', {
       'reason': reason.trim(),
+      'kind': kind,
     });
   }
 
@@ -141,6 +160,7 @@ class RunnerActivityApi {
     String distanceId,
     String gender,
   ) async {
+    if (token.isEmpty) return null;
     try {
       return personalLeaderboard(
         await get('event/leaderboards/mine', {
@@ -199,11 +219,13 @@ class RunnerActivityApi {
     Registration r,
     String title,
     String content,
-    List<String> evidence,
-  ) async {
+    List<String> evidence, {
+    required String category,
+  }) async {
     await post('event/complaints', {
       'eventId': r.eventId,
       'distanceId': r.distanceId,
+      'category': category,
       'title': title.trim(),
       'content': content.trim(),
       'evidenceLinks': evidence,
@@ -327,24 +349,61 @@ class RunnerActivityApi {
     ),
   );
 
-  Future<Json> confirmPrizeReceived(String registrationId) async => Json.from(
-    await post(
-      'event/registrations/${Uri.encodeComponent(registrationId)}/prize/received',
-      {},
-    ),
-  );
+  Future<String> uploadPrizeEvidence(
+    String registrationId,
+    String purpose,
+    String name,
+    Uint8List bytes,
+  ) async {
+    if (!['prize-receipt', 'prize-dispute'].contains(purpose)) {
+      throw ArgumentError('Loại minh chứng không hợp lệ.');
+    }
+    final error = prizeEvidenceFileError(name, bytes.length);
+    if (error != null) throw ArgumentError(error);
+    final result = await client.upload(
+      url('event/uploads', {'purpose': purpose}),
+      token: token,
+      filename: name,
+      bytes: bytes,
+      fields: {'registrationId': registrationId},
+    );
+    final path = result['fileUrl'] as String? ?? '';
+    if (!isPrizeUploadPath(path)) {
+      throw AppException('Máy chủ chưa xác nhận ảnh minh chứng hợp lệ.');
+    }
+    return path;
+  }
+
+  Future<Json> confirmPrizeReceived(
+    String registrationId,
+    List<String> evidenceLinks,
+  ) async {
+    validatePrizeEvidence(evidenceLinks);
+    return Json.from(
+      await post(
+        'event/registrations/${Uri.encodeComponent(registrationId)}/prize/received',
+        {'evidenceLinks': evidenceLinks},
+      ),
+    );
+  }
 
   Future<Json> reportPrizeNotReceived(
     String registrationId,
     String note,
-    String evidenceUrl,
-  ) async => Json.from(
-    await post(
-      'event/registrations/${Uri.encodeComponent(registrationId)}/prize/not-received',
-      {
-        'note': note.trim().isEmpty ? null : note.trim(),
-        'evidenceLinks': [evidenceUrl],
-      },
-    ),
-  );
+    List<String> evidenceLinks,
+  ) async {
+    validatePrizeEvidence(evidenceLinks, dispute: true);
+    if (note.trim().length > 500) {
+      throw ArgumentError('Ghi chú tối đa 500 ký tự.');
+    }
+    return Json.from(
+      await post(
+        'event/registrations/${Uri.encodeComponent(registrationId)}/prize/not-received',
+        {
+          'note': note.trim().isEmpty ? null : note.trim(),
+          'evidenceLinks': evidenceLinks,
+        },
+      ),
+    );
+  }
 }

@@ -38,10 +38,19 @@ const member = {
 /// Mục y tế và liên hệ khẩn cấp đã nhập sẵn, mỗi test chỉ cần nhập phần cá nhân.
 const health = {
   'bloodType': 'O+',
+  'medication': 'Không có',
   'medicalCodes': ['none'],
   'emergencyName': 'Nguyen Van B',
   'emergencyPhone': '0912345678',
   'emergencyRelation': 'Ba/Mẹ',
+};
+
+/// Phần cá nhân và lời cam kết của một người đã lưu trong bản nháp của nhóm.
+const personal = {
+  'phone': '0901234567',
+  'dateOfBirth': '1999-03-12',
+  'gender': 'Male',
+  'liabilityAccepted': true,
 };
 
 class LookupApi extends RegistrationGroupsApi {
@@ -109,6 +118,21 @@ Future<void> press(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }
+
+/// Xác nhận cam kết rồi lưu thông tin một người.
+Future<void> pledgeAndSave(WidgetTester tester) async {
+  await tester.ensureVisible(key('liability'));
+  await tester.pumpAndSettle();
+  await press(tester, key('liability'));
+  await press(tester, key('form-next'));
+}
+
+/// Chưa kiểm tra được email thì phần y tế và cam kết cũng còn khóa.
+void expectHealthLocked(WidgetTester tester, String reason) => expect(
+  tester.widget<CheckboxListTile>(key('medical-none')).onChanged,
+  isNull,
+  reason: reason,
+);
 
 /// Gõ email rồi bấm Xong trên bàn phím.
 Future<void> enterEmail(WidgetTester tester, String email) async {
@@ -258,6 +282,7 @@ void main() {
         'email': 'binh@example.com',
         'idNumber': '',
         'medicalCodes': ['none'],
+        'liabilityAccepted': true,
         '_locked': {'idNumber': '07xxxxxx43xx'},
         '_checked': true,
         '_profile': 'v1',
@@ -266,8 +291,16 @@ void main() {
         'email': 'an@example.com',
         'idNumber': '001099012345',
         'isSelf': true,
+        'liabilityAccepted': true,
       };
       expect(validateGroupMembers([self, locked]), isNull);
+      expect(
+        validateGroupMembers([
+          self,
+          {...locked, 'liabilityAccepted': false},
+        ]),
+        'Vui lòng xác nhận cam kết cho người 2.',
+      );
       expect(
         validateGroupMembers([
           self,
@@ -372,8 +405,7 @@ void main() {
       );
     }
 
-    await press(tester, key('form-next'));
-    await press(tester, key('form-next'));
+    await pledgeAndSave(tester);
     // Ô khóa gửi trống để máy chủ tự lấy giá trị thật.
     final saved = result.value!;
     expect(saved['email'], 'binh@example.com');
@@ -404,8 +436,7 @@ void main() {
     await press(tester, key('form-next'));
     expect(find.text('Vui lòng nhập thông tin này.'), findsOneWidget);
     await tester.enterText(key('field-phone'), '0987654321');
-    await press(tester, key('form-next'));
-    await press(tester, key('form-next'));
+    await pledgeAndSave(tester);
     expect(result.value!['phone'], '0987654321');
     expect(result.value!['idNumber'], '');
   });
@@ -470,7 +501,7 @@ void main() {
       expect(api.lookups.length - before, asked ? 1 : 0, reason: email);
       await press(tester, key('form-next'));
       expect(find.text(message), findsOneWidget, reason: email);
-      expect(find.byKey(const Key('medical-none')), findsNothing);
+      expectHealthLocked(tester, email);
     }
   });
 
@@ -498,7 +529,7 @@ void main() {
     );
   });
 
-  testWidgets('a failed check offers a retry and blocks the next step', (
+  testWidgets('a failed check offers a retry and blocks saving', (
     tester,
   ) async {
     final api = LookupApi({'binh@example.com': NetworkException()});
@@ -507,7 +538,8 @@ void main() {
     expect(find.text('Chưa kiểm tra được email.'), findsOneWidget);
     expect(enabled(tester, 'fullName'), isFalse);
     await press(tester, key('form-next'));
-    expect(find.byKey(const Key('medical-none')), findsNothing);
+    expect(key('form-next'), findsOneWidget);
+    expectHealthLocked(tester, 'mất mạng');
 
     api.answers['binh@example.com'] = AppException(
       'Bạn thao tác quá nhanh. Vui lòng thử lại sau.',
@@ -525,7 +557,7 @@ void main() {
     expect(find.text('Thử lại'), findsNothing);
   });
 
-  testWidgets('pressing next right after typing the email checks it once', (
+  testWidgets('pressing save right after typing the email checks it once', (
     tester,
   ) async {
     final api = LookupApi({'binh@example.com': member});
@@ -533,8 +565,8 @@ void main() {
     await tester.enterText(key('field-email'), 'binh@example.com');
     await press(tester, key('form-next'));
     expect(api.lookups, ['binh@example.com']);
-    // Hồ sơ thành viên đủ nên qua luôn bước y tế.
-    expect(find.byKey(const Key('medical-none')), findsOneWidget);
+    // Hồ sơ thành viên đủ nên chỉ còn thiếu lời cam kết.
+    expect(find.text('Cần chấp nhận điều khoản trách nhiệm.'), findsOneWidget);
   });
 
   testWidgets('reopening a saved member checks the email again', (
@@ -615,7 +647,6 @@ void main() {
         tester.getTopLeft(key('field-fullName')).dy,
         lessThan(tester.getTopLeft(key('field-email')).dy),
       );
-      await press(tester, key('form-next'));
       for (final (label, value) in [
         ('Nhóm máu *', 'O+'),
         ('Mối quan hệ *', 'Ba/Mẹ'),
@@ -624,22 +655,21 @@ void main() {
         await press(tester, find.text(value).last);
       }
       await press(tester, key('medical-none'));
+      await tester.enterText(key('field-medication'), 'Không có');
       await tester.enterText(key('field-emergencyName'), 'Nguyen Van B');
       await tester.enterText(key('field-emergencyPhone'), '0912345678');
-      await press(tester, key('form-next'));
+      await pledgeAndSave(tester);
       expect(api.checked, ['001099012345']);
       expect(find.text('Nguyễn Văn An'), findsOneWidget);
 
       await press(tester, key('group-member-1'));
       await enterEmail(tester, 'binh@example.com');
-      await press(tester, key('form-next'));
-      await press(tester, key('form-next'));
+      await pledgeAndSave(tester);
       expect(find.text('Trần Thị Bình'), findsOneWidget);
       // Số bị che thì app không tự kiểm được, bước tra email đã kiểm.
       expect(api.checked, ['001099012345']);
       expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
 
-      await press(tester, key('group-liability'));
       await press(tester, key('group-terms'));
       await tester.tap(key('group-next'));
       for (var i = 0; i < 10; i++) {
@@ -649,6 +679,7 @@ void main() {
       final sent = api.created!;
       expect(sent, hasLength(2));
       expect(sent.expand((m) => m.keys).where((k) => k.startsWith('_')), []);
+      expect(sent.expand((m) => m.keys), isNot(contains('liabilityAccepted')));
       expect(sent.first['fullName'], 'Nguyễn Văn An');
       expect(sent.first['idNumber'], '001099012345');
       expect(sent.last['email'], 'binh@example.com');
@@ -728,6 +759,7 @@ void main() {
             'distanceId': 'd1',
             'isSelf': true,
             ...health,
+            ...personal,
             'fullName': 'Nguyễn Văn An',
             'email': 'an@example.com',
             'idNumber': '001099012345',
@@ -737,6 +769,7 @@ void main() {
             'distanceId': 'd1',
             'isSelf': false,
             ...health,
+            ...personal,
             'fullName': '',
             'email': 'binh@example.com',
             'idNumber': '',
@@ -752,15 +785,13 @@ void main() {
       tester.view.physicalSize = const Size(390, 700);
       await tester.pumpAndSettle();
       expect(find.text('Trần Thị Bình'), findsOneWidget);
-      for (final box in ['group-liability', 'group-terms']) {
-        await tester.scrollUntilVisible(
-          key(box),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.pumpAndSettle();
-        await press(tester, key(box));
-      }
+      await tester.scrollUntilVisible(
+        key('group-terms'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await press(tester, key('group-terms'));
       await press(tester, key('group-next'));
       expect(api.created, hasLength(2));
       expect(
@@ -792,6 +823,7 @@ void main() {
               'distanceId': 'd1',
               'isSelf': i == 0,
               ...health,
+              ...personal,
               'fullName': 'Người $i',
               'email': email,
               'idNumber': '00109901234$i',
@@ -801,7 +833,6 @@ void main() {
       );
       await openGroup(tester, api);
       repository.profileData['hasIdentityPhoto'] = false;
-      await press(tester, key('group-liability'));
       await press(tester, key('group-terms'));
       await press(tester, key('group-next'));
       expect(find.text('Hoàn thiện hồ sơ để đăng ký nhóm'), findsOneWidget);

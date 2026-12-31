@@ -10,16 +10,20 @@ import '../widgets/login_error_banner.dart';
 import 'account_screen.dart';
 import '../../../runner/data/ticket_claim_api.dart';
 import '../../../runner/presentation/screens/ticket_claim_screen.dart';
+import '../../domain/entities/user_entity.dart';
+import '../../domain/repositories/auth_repository.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final bool returnUser;
+  final AuthRepository? auth;
+  const LoginScreen({super.key, this.returnUser = false, this.auth});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _controller = AuthController();
+  late final _controller = AuthController(repository: widget.auth);
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
@@ -63,6 +67,10 @@ class _LoginScreenState extends State<LoginScreen> {
       _passwordController.text,
     );
     if (success && mounted && _controller.currentUser != null) {
+      if (widget.returnUser) {
+        Navigator.pop<UserEntity>(context, _controller.currentUser!);
+        return;
+      }
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -199,6 +207,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 backgroundColor: AppColors.primaryDark,
               ),
               const SizedBox(height: 16),
+              if (!widget.returnUser)
+                TextButton(
+                  onPressed: () => Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const HomeScreen()),
+                  ),
+                  child: const Text('Khám phá giải chạy không cần đăng nhập'),
+                ),
               const Divider(height: 1, color: AppColors.border),
               const SizedBox(height: 8),
               Wrap(
@@ -239,6 +255,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
 
     return Scaffold(
+      appBar: widget.returnUser ? AppBar(title: const Text('Đăng nhập')) : null,
       backgroundColor: AppColors.surfaceMuted,
       body: SafeArea(
         child: LayoutBuilder(

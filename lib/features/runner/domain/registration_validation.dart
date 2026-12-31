@@ -24,6 +24,7 @@ String? validateRegistrationField(String key, String value, {DateTime? today}) {
     'shirtType': 50,
     'shirtSize': 20,
     'shirtColor': 50,
+    'medication': 200,
   };
   if (limits.containsKey(key) && v.length > limits[key]!) {
     return 'Tối đa ${limits[key]} ký tự.';

@@ -33,6 +33,7 @@ Json validForm() => {
   'gender': 'Male',
   'bloodType': 'O+',
   'medicalCodes': ['none'],
+  'medication': 'None',
   'emergencyName': 'Nguyen Van B',
   'emergencyPhone': '0912345678',
   'emergencyRelation': 'Ba/Mẹ',
@@ -355,6 +356,7 @@ void main() {
     tester,
   ) async {
     final repo = PendingReadRepository()..createdBody = validForm();
+    repo.profileData['idNumber'] = 'B1234567';
     await const RegistrationDraftStore('u1', 'e1').save(validForm());
     await openForm(tester, repo);
     repo.status = 'cancelled';
@@ -365,6 +367,9 @@ void main() {
     expect(repo.checkoutCalls, 0);
     expect(repo.createCalls, 0);
     expect(await const RegistrationDraftStore('u1', 'e1').read(), isNull);
+    await tapVisible(tester, find.byKey(const Key('distance-d1')));
+    await tapVisible(tester, find.byKey(const Key('form-next')));
+    expect(tester.widget<TextFormField>(find.byKey(const Key('field-idNumber'))).controller!.text, 'B1234567');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -413,10 +418,6 @@ void main() {
         expect(hasMedicalCondition([code]), code != 'none', reason: code);
       }
       expect(validateRunnerStep(2, validForm()), isEmpty);
-      expect(validateHealthFile('cert.PDF', 5 * 1024 * 1024), isNull);
-      expect(validateHealthFile('cert.pdf', 5 * 1024 * 1024 + 1), isNotNull);
-      expect(validateHealthFile('cert.exe', 200), isNotNull);
-      expect(validateHealthFile('cert.jpg', 0), isNotNull);
     },
   );
 
@@ -587,7 +588,7 @@ void main() {
     await tapVisible(tester, find.byKey(const Key('form-next')));
     FilledButton next() =>
         tester.widget<FilledButton>(find.byKey(const Key('form-next')));
-    expect(find.byType(HealthPledge), findsOneWidget);
+    expect(find.byKey(const Key('field-medication')), findsOneWidget);
     expect(find.byType(MedicalRefusalNotice), findsNothing);
     expect(next().onPressed, isNotNull);
 
@@ -626,8 +627,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tapVisible(tester, find.byKey(const Key('form-next')));
-    expect(find.textContaining('đồng ý cho khai báo hộ'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byType(MedicalRefusalNotice),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.byType(MedicalRefusalNotice), findsOneWidget);
     expect(
       tester.widget<FilledButton>(find.byKey(const Key('form-next'))).onPressed,
@@ -744,6 +748,127 @@ void main() {
       expect(find.byKey(const Key('form-next')), findsOneWidget);
       expect(find.text('Hoàn thiện hồ sơ để đăng ký'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  test('passport and medication rules match UserWeb', () {
+    for (final id in ['012345678901', 'B1234567', 'ab1234']) {
+      expect(validateRegistrationField('idNumber', id), isNull, reason: id);
+    }
+    // CMND 9 số không còn được nhận.
+    for (final id in [
+      '123456789',
+      '123456',
+      'A1234',
+      'B1234567890123',
+      'B123-456',
+    ]) {
+      expect(validateRegistrationField('idNumber', id), isNotNull, reason: id);
+    }
+    expect(
+      validateRunnerStep(2, {...validForm(), 'medication': ''}),
+      contains('medication'),
+    );
+    expect(
+      validateRunnerStep(2, {...validForm(), 'medication': 'a' * 201}),
+      contains('medication'),
+    );
+    expect(
+      validateRunnerStep(2, {...validForm(), 'medication': 'Không có'}),
+      isEmpty,
+    );
+  });
+
+  testWidgets('profile identity overrides a stale draft and is locked', (
+    tester,
+  ) async {
+    final repo = FakeRunnerRepository()..hasRegistration = false;
+    repo.profileData['idNumber'] = 'B1234567';
+    await const RegistrationDraftStore('u1', 'e1').save(validForm());
+    await openForm(tester, repo);
+    await tapVisible(tester, find.byKey(const Key('form-next')));
+    final identity = tester.widget<TextFormField>(
+      find.byKey(const Key('field-idNumber')),
+    );
+    expect(identity.controller!.text, 'B1234567');
+    expect(
+      tester
+          .widget<TextField>(
+            find.descendant(
+              of: find.byKey(const Key('field-idNumber')),
+              matching: find.byType(TextField),
+            ),
+          )
+          .readOnly,
+      isTrue,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'group form saves BIB and medication only after explicit member consent',
+    (tester) async {
+      final repo = FakeRunnerRepository();
+      final race = await repo.event('e1');
+      Json? result;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: FilledButton(
+                onPressed: () async {
+                  result = await Navigator.push<Json>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => RegistrationFormScreen(
+                        race: race,
+                        distance: race.distances.first,
+                        user: runner,
+                        repository: repo,
+                        memberNumber: 2,
+                        groupsApi: NewMemberGroups(),
+                        groupMember: {
+                          ...validForm(),
+                          'isSelf': false,
+                          'liabilityAccepted': false,
+                        },
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tapVisible(tester, find.text('Open'));
+      expect(find.text('Lưu thông tin người này'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('field-bibName')),
+        'RUNNER TWO',
+      );
+      await tapVisible(tester, find.byKey(const Key('form-next')));
+      expect(result, isNull);
+      await tapVisible(tester, find.byKey(const Key('liability')));
+      await tester.ensureVisible(find.byKey(const Key('field-medication')));
+      await tester.enterText(
+        find.byKey(const Key('field-medication')),
+        'Không có',
+      );
+      await tester.pump();
+      await tapVisible(tester, find.byKey(const Key('form-next')));
+      expect(
+        result,
+        isNull,
+        reason: 'Editing health data invalidates the previous consent',
+      );
+      await tapVisible(tester, find.byKey(const Key('liability')));
+      await tapVisible(tester, find.byKey(const Key('form-next')));
+      expect(result?['bibName'], 'RUNNER TWO');
+      expect(result?['medication'], 'Không có');
+      expect(result?['liabilityAccepted'], isTrue);
+      expect(find.byKey(const Key('health-file')), findsNothing);
     },
   );
 }

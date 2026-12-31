@@ -1,6 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
@@ -62,13 +60,14 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     'dateOfBirth': 'Ngày sinh *',
     'idNumber': 'CCCD / hộ chiếu *',
     'bibName': 'Tên trên BIB',
+    'medication': 'Thuốc đặc trị đang sử dụng *',
     'emergencyName': 'Người liên hệ khẩn cấp *',
     'emergencyPhone': 'SĐT khẩn cấp *',
   };
   static const steps = [
     'Chọn cự ly',
     'Thông tin cá nhân',
-    'Thông tin y tế',
+    'Y tế và cam kết',
     'Thanh toán',
   ];
   late final fields = {
@@ -93,7 +92,6 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       certUrl,
       certName,
       error;
-  Uint8List? certBytes;
   Registration? pending;
   bool loading = true,
       busy = false,
@@ -147,6 +145,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   bool lookupFailed = false;
   bool get emailReady =>
       !emailFirst || (lookup != null && lookup!.error == null);
+  bool get canFill => editingEnabled && emailReady;
 
   /// Ô lấy từ hồ sơ của thành viên, chỉ xem.
   Map<String, String> get lockedFields => lookup?.locked ?? const {};
@@ -190,7 +189,6 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       if (!mounted) return;
       setState(() {
         distanceId = widget.distance?.id;
-        liability = true;
         step = 1;
         loading = false;
       });
@@ -228,6 +226,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       registrationCheckFailed = false;
       if (resubmitting) {
         _fill(widget.existing!.data);
+        if (!isProxy) await _loadProfileId();
       } else {
         await _fillOwn(draft);
       }
@@ -257,6 +256,23 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     fields['email']!.text = widget.user.email ?? '';
   }
 
+  Future<void> _loadProfileId() async {
+    try {
+      final me = (await widget.repository.profile()).fields;
+      if (mounted) _useProfileId(me);
+    } catch (_) {
+      // Hồ sơ chưa tải được: cho nhập thủ công như UserWeb.
+    }
+  }
+
+  void _useProfileId(Json me) {
+    final idNumber = me['idNumber']?.toString().trim() ?? '';
+    idFromProfile = idNumber.isNotEmpty;
+    if (!idFromProfile || fields['idNumber']!.text == idNumber) return;
+    fields['idNumber']!.text = idNumber;
+    liability = false;
+  }
+
   /// Điền form của chính chủ từ hồ sơ hoặc từ bản đã lưu. Số giấy tờ luôn theo hồ sơ. Hồ sơ đổi sau lần lưu
   /// (ví dụ vừa sửa theo CCCD) thì họ tên, ngày sinh, giới tính cũng lấy lại theo hồ sơ.
   Future<void> _fillOwn(Json? saved) async {
@@ -271,21 +287,25 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     _fill(saved ?? me!, fromProfile: saved == null);
     if (me == null) return;
     missingProfile = missingProfileLabels(me);
-    final idNumber = me['idNumber']?.toString().trim() ?? '';
-    idFromProfile = idNumber.isNotEmpty;
-    if (idFromProfile) fields['idNumber']!.text = idNumber;
+    _useProfileId(me);
     profileVersion = jsonEncode([
       me['fullName'],
       me['dateOfBirth'],
       me['gender'],
     ]);
     if (saved == null || saved['_profile'] == profileVersion) return;
+    final before = _identity;
     final name = me['fullName']?.toString().trim() ?? '';
     if (name.isNotEmpty) fields['fullName']!.text = name;
     final birthDate = registrationBirthDate(me['dateOfBirth']);
     if (birthDate.isNotEmpty) fields['dateOfBirth']!.text = birthDate;
     gender = registrationGender(me['gender'], fromProfile: true) ?? gender;
+    // Lời cam kết gắn với thông tin đã khai: thông tin đổi theo hồ sơ thì xác nhận lại.
+    if (_identity != before) liability = false;
   }
+
+  (String, String, String?) get _identity =>
+      (fields['fullName']!.text, fields['dateOfBirth']!.text, gender);
 
   /// Tra email của người được đăng ký hộ khi rời ô, bấm Enter, «Thử lại» hoặc «Tiếp tục».
   Future<void> _checkEmail() async {
@@ -393,7 +413,6 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       // Creating a saved registration requires acceptance; the read DTO omits it.
       liability = true;
       distanceId = reg.distanceId;
-      certBytes = null;
       step = 1;
       errors = {};
       error = null;
@@ -425,7 +444,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           );
     if (found.isEmpty) return true;
     setState(() {
-      step = at;
+      step = editingMember ? 1 : at;
       errors = found;
       error = 'Vui lòng kiểm tra các thông tin được đánh dấu.';
     });
@@ -433,13 +452,12 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     return false;
   }
 
+  void _edited(String key) {
+    errors.remove(key);
+    if (editingMember) liability = false;
+  }
+
   Future<void> _next() async {
-    if (emailFirst && lookup == null) {
-      setState(() => busy = true);
-      await _checkEmail();
-      if (!mounted) return;
-      setState(() => busy = false);
-    }
     if (!_validate(step)) return;
     await _save();
     if (mounted) _changeStep(step + 1);
@@ -471,40 +489,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     if (chosen != null && mounted) {
       setState(() {
         fields['dateOfBirth']!.text = DateFormat('yyyy-MM-dd').format(chosen);
-        errors.remove('dateOfBirth');
+        _edited('dateOfBirth');
       });
-    }
-  }
-
-  Future<void> _chooseFile() async {
-    if (busy) return;
-    setState(() => busy = true);
-    try {
-      final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
-      );
-      if (result.isEmpty) return;
-      final file = result.single;
-      final size = await file.length();
-      final sizeError = size == null
-          ? null
-          : validateHealthFile(file.name, size);
-      if (sizeError != null) throw AppException(sizeError);
-      final bytes = await file.readAsBytes();
-      final invalid = validateHealthFile(file.name, bytes.length);
-      if (invalid != null) throw AppException(invalid);
-      if (!mounted) return;
-      setState(() {
-        certName = file.name;
-        certBytes = bytes;
-        certUrl = null;
-        errors.remove('healthCert');
-      });
-    } catch (e) {
-      if (mounted) setState(() => errors['healthCert'] = e.toString());
-    } finally {
-      if (mounted) setState(() => busy = false);
     }
   }
 
@@ -529,6 +515,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
 
   Future<void> _resetCancelled() async {
     await drafts.clear();
+    if (!isProxy) await _loadProfileId();
     if (!mounted) return;
     setState(() {
       for (final MapEntry(:key, value: c) in fields.entries) {
@@ -543,7 +530,6 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       medical = [];
       certName = null;
       certUrl = null;
-      certBytes = null;
       pending = null;
       liability = false;
       terms = false;
@@ -613,27 +599,14 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   Future<void> _submit() async {
     if (busy || loading || registrationCheckFailed) return;
     if (editingMember) {
-      if (!_validate(1) || !_validate(2)) return;
-      setState(() {
-        busy = true;
-        error = null;
-      });
-      try {
-        if (certBytes != null) {
-          final uploaded = await widget.repository.upload(
-            certName!,
-            certBytes!,
-          );
-          certUrl = uploaded['fileUrl'] as String;
-          certName = uploaded['fileName'] as String? ?? certName;
-          certBytes = null;
-        }
-        if (mounted) Navigator.pop(context, _savedData());
-      } catch (e) {
-        if (mounted) setState(() => error = e.toString());
-      } finally {
-        if (mounted) setState(() => busy = false);
+      if (emailFirst && lookup == null) {
+        setState(() => busy = true);
+        await _checkEmail();
+        if (!mounted) return;
+        setState(() => busy = false);
       }
+      if (!_validate(1) || !_validate(2)) return;
+      Navigator.pop(context, _savedData());
       return;
     }
     if (reviewingPending) {
@@ -667,12 +640,6 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       if (!resubmitting &&
           !fresh.distances.any((d) => d.id == distanceId && d.hasSlot)) {
         throw AppException('Cự ly đã hết suất. Vui lòng chọn cự ly khác.');
-      }
-      if (certBytes != null) {
-        final uploaded = await widget.repository.upload(certName!, certBytes!);
-        certUrl = uploaded['fileUrl'] as String;
-        certName = uploaded['fileName'] as String? ?? certName;
-        certBytes = null;
       }
       await _save();
       final body = _data()..remove('paymentTermsAccepted');
@@ -749,22 +716,28 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     child: TextFormField(
       key: Key('field-$key'),
       controller: fields[key],
-      enabled: editingEnabled && emailReady,
-      maxLength: key == 'bibName' ? 40 : null,
+      enabled: canFill,
+      maxLength: key == 'bibName'
+          ? 40
+          : key == 'medication'
+          ? 200
+          : null,
       readOnly: key == 'dateOfBirth' || (key == 'idNumber' && idFromProfile),
       onTap: key == 'dateOfBirth' ? _pickDate : null,
-      onChanged: (_) => setState(() => errors.remove(key)),
+      onChanged: (_) => setState(() => _edited(key)),
       keyboardType: key.toLowerCase().contains('phone')
           ? TextInputType.phone
           : key == 'email'
           ? TextInputType.emailAddress
           : TextInputType.text,
       decoration: _inputDecoration(key, labels[key]).copyWith(
-        helperText: key != 'idNumber'
-            ? null
-            : idFromProfile
-            ? 'Lấy từ hồ sơ tài khoản. Muốn đổi, hãy cập nhật ở màn Hồ sơ.'
-            : 'Nếu chưa đủ tuổi, có thể điền CCCD/hộ chiếu của người giám hộ hoặc người liên hệ khẩn cấp.',
+        helperText: key == 'idNumber'
+            ? idFromProfile
+                  ? 'Lấy từ hồ sơ tài khoản. Muốn đổi, hãy cập nhật ở trang Hồ sơ.'
+                  : 'Nếu chưa đủ tuổi, có thể điền CCCD/hộ chiếu của người giám hộ hoặc người liên hệ khẩn cấp.'
+            : key == 'medication'
+            ? 'Không dùng thì ghi: Không có'
+            : null,
         helperMaxLines: 4,
         suffixIcon: key == 'dateOfBirth'
             ? const Icon(Icons.calendar_month)
@@ -817,7 +790,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
               lookup = null;
               emailCheck = null;
               lookupFailed = false;
-              errors.remove('email');
+              _edited('email');
             }),
             decoration: _inputDecoration('email', 'Email nhận vé *').copyWith(
               helper: Semantics(
@@ -873,11 +846,11 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           (o) => DropdownMenuItem(value: o, child: Text(display?[o] ?? o)),
         ),
       ],
-      onChanged: !editingEnabled || !enabled
+      onChanged: !canFill || !enabled
           ? null
           : (v) => setState(() {
               change(v == '' ? null : v);
-              errors.remove(key);
+              _edited(key);
             }),
     ),
   );
@@ -890,6 +863,133 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
             style: const TextStyle(color: AppColors.error),
           ),
         );
+
+  Widget _personalContent() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RunnerPanel(
+          title: 'Thông tin cá nhân',
+          children: [
+            if (emailFirst) _memberEmail(),
+            _personalField('fullName'),
+            if (!emailFirst) _field('email'),
+            _personalField('phone'),
+            if (lockedFields.containsKey('gender'))
+              _lockedField('gender', 'Giới tính *')
+            else
+              _dropdown(
+                'gender',
+                'Giới tính *',
+                gender,
+                ['Male', 'Female', 'Other'],
+                (v) => gender = v,
+                display: genderLabels,
+              ),
+            _personalField('dateOfBirth'),
+            _personalField('idNumber'),
+          ],
+        ),
+        RunnerPanel(
+          title: 'Thông tin bổ sung',
+          children: [
+            RaceKitLink(eventId: widget.race.id, api: activityApi),
+            _dropdown(
+              'shirtSize',
+              'Size áo (tùy chọn)',
+              selectedShirtSize,
+              shirtSizeOptions,
+              (v) => shirtSize = v,
+              allowEmpty: true,
+              enabled: eventSizes != null,
+            ),
+            _field('bibName'),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _healthContent() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RunnerPanel(
+          title: 'Thông tin y tế',
+          children: [
+            _dropdown(
+              'bloodType',
+              'Nhóm máu *',
+              blood,
+              bloodOptions,
+              (v) => blood = v,
+            ),
+            _field('medication'),
+            const Text(
+              'Bệnh lý / tình trạng sức khỏe *',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const Text(
+              'Chọn tất cả mục đang mắc. Có bất kỳ bệnh lý nào sẽ không được đăng ký.',
+              style: TextStyle(fontSize: 12),
+            ),
+            for (final code in [
+              'none',
+              ...medicalOptions.keys.where((code) => code != 'none'),
+            ])
+              CheckboxListTile(
+                key: Key('medical-$code'),
+                contentPadding: EdgeInsets.zero,
+                value: medical.contains(code),
+                title: Text(medicalOptions[code]!),
+                controlAffinity: ListTileControlAffinity.leading,
+                onChanged: !canFill
+                    ? null
+                    : (_) => setState(() {
+                        medical = toggleMedical(medical, code);
+                        _edited('medicalCodes');
+                      }),
+              ),
+            if (!refused) _error('medicalCodes'),
+            if (refused) MedicalRefusalNotice(medical, inGroup: editingMember),
+          ],
+        ),
+        RunnerPanel(
+          title: 'Liên hệ khẩn cấp',
+          children: [
+            _field('emergencyName'),
+            _field('emergencyPhone'),
+            _dropdown(
+              'emergencyRelation',
+              'Mối quan hệ *',
+              relation,
+              emergencyRelations,
+              (v) => relation = v,
+            ),
+          ],
+        ),
+        RunnerPanel(
+          title: 'Điều khoản trách nhiệm',
+          children: [
+            const RunnerTermsLinks(),
+            PledgeCheckbox(
+              key: const Key('liability'),
+              value: liability,
+              invalid: errors['liabilityAccepted'] != null,
+              pledge: healthCommitPledge(isProxy: isProxy),
+              onChanged: !canFill
+                  ? null
+                  : (v) => setState(() {
+                      liability = v ?? false;
+                      errors.remove('liabilityAccepted');
+                    }),
+            ),
+            _error('liabilityAccepted'),
+          ],
+        ),
+      ],
+    );
+  }
 
   Widget _content() {
     if (step == 0) {
@@ -967,148 +1067,10 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     }
     if (step == 1) {
       return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          RunnerPanel(
-            title: 'Thông tin cá nhân',
-            children: [
-              if (emailFirst) _memberEmail(),
-              _personalField('fullName'),
-              if (!emailFirst) _field('email'),
-              _personalField('phone'),
-              if (lockedFields.containsKey('gender'))
-                _lockedField('gender', 'Giới tính *')
-              else
-                _dropdown(
-                  'gender',
-                  'Giới tính *',
-                  gender,
-                  ['Male', 'Female', 'Other'],
-                  (v) => gender = v,
-                  display: genderLabels,
-                  enabled: emailReady,
-                ),
-              _personalField('dateOfBirth'),
-              _personalField('idNumber'),
-            ],
-          ),
-          RunnerPanel(
-            title: 'Thông tin bổ sung',
-            children: [
-              RaceKitLink(eventId: widget.race.id, api: activityApi),
-              _dropdown(
-                'shirtSize',
-                'Size áo (tùy chọn)',
-                selectedShirtSize,
-                shirtSizeOptions,
-                (v) => shirtSize = v,
-                allowEmpty: true,
-                enabled: eventSizes != null && emailReady,
-              ),
-              if (!editingMember) _field('bibName'),
-            ],
-          ),
-        ],
+        children: [_personalContent(), if (editingMember) _healthContent()],
       );
     }
-    if (step == 2) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          RunnerPanel(
-            title: 'Thông tin y tế',
-            children: [
-              HealthPledge(isProxy: isProxy),
-              _dropdown(
-                'bloodType',
-                'Nhóm máu *',
-                blood,
-                bloodOptions,
-                (v) => blood = v,
-              ),
-              const Text(
-                'Bệnh lý / tình trạng sức khỏe *',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const Text(
-                'Chọn tất cả mục đang mắc. Có bất kỳ bệnh lý nào sẽ không được đăng ký.',
-                style: TextStyle(fontSize: 12),
-              ),
-              for (final code in [
-                'none',
-                ...medicalOptions.keys.where((code) => code != 'none'),
-              ])
-                CheckboxListTile(
-                  key: Key('medical-$code'),
-                  contentPadding: EdgeInsets.zero,
-                  value: medical.contains(code),
-                  title: Text(medicalOptions[code]!),
-                  controlAffinity: ListTileControlAffinity.leading,
-                  onChanged: !editingEnabled
-                      ? null
-                      : (_) => setState(() {
-                          medical = toggleMedical(medical, code);
-                          errors.remove('medicalCodes');
-                        }),
-                ),
-              if (!refused) _error('medicalCodes'),
-              if (refused)
-                MedicalRefusalNotice(medical, inGroup: editingMember)
-              else if (!editingMember) ...[
-                const Divider(),
-                const Text('Phiếu khám sức khỏe (tùy chọn)'),
-                const Text(
-                  'PDF, JPG, PNG · Tối đa 5MB',
-                  style: TextStyle(fontSize: 12),
-                ),
-                if (certName != null) Text(certName!),
-                OutlinedButton.icon(
-                  key: const Key('health-file'),
-                  onPressed: editingEnabled ? _chooseFile : null,
-                  icon: const Icon(Icons.attach_file),
-                  label: Text(certName == null ? 'Chọn file' : 'Đổi file'),
-                ),
-                _error('healthCert'),
-              ],
-            ],
-          ),
-          RunnerPanel(
-            title: 'Liên hệ khẩn cấp',
-            children: [
-              _field('emergencyName'),
-              _field('emergencyPhone'),
-              _dropdown(
-                'emergencyRelation',
-                'Mối quan hệ *',
-                relation,
-                emergencyRelations,
-                (v) => relation = v,
-              ),
-            ],
-          ),
-          if (!editingMember)
-            RunnerPanel(
-              title: 'Điều khoản trách nhiệm',
-              children: [
-                const RunnerTermsLinks(),
-                PledgeCheckbox(
-                  key: const Key('liability'),
-                  value: liability,
-                  invalid: errors['liabilityAccepted'] != null,
-                  pledge: liabilityPledge(isProxy: isProxy),
-                  onChanged: !editingEnabled
-                      ? null
-                      : (v) => setState(() {
-                          liability = v ?? false;
-                          errors.remove('liabilityAccepted');
-                        }),
-                ),
-                _error('liabilityAccepted'),
-              ],
-            ),
-        ],
-      );
-    }
+    if (step == 2) return _healthContent();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1162,7 +1124,6 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
               'Sức khỏe',
               medical.map((c) => medicalOptions[c] ?? c).join(', '),
             ),
-            infoLine('Phiếu khám', certName),
             infoLine(
               'Trách nhiệm',
               liability ? 'Đã chấp nhận' : 'Chưa chấp nhận',
@@ -1230,7 +1191,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                     ),
                   Row(
                     children: [
-                      if (step > (resubmitting || editingMember ? 1 : 0)) ...[
+                      if (!editingMember && step > (resubmitting ? 1 : 0)) ...[
                         OutlinedButton(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.textSecondary,
@@ -1258,11 +1219,11 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                           onPressed:
                               busy ||
                                   registrationCheckFailed ||
-                                  (step == 2 && refused)
+                                  ((step == 2 || editingMember) && refused)
                               ? null
                               : reviewingPending
                               ? _continuePayment
-                              : step < (resubmitting || editingMember ? 2 : 3)
+                              : !editingMember && step < (resubmitting ? 2 : 3)
                               ? _next
                               : _submit,
                           child: Text(
@@ -1270,7 +1231,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                                 ? 'Đang xử lý…'
                                 : reviewingPending
                                 ? 'Tiếp tục thanh toán'
-                                : step < (resubmitting || editingMember ? 2 : 3)
+                                : !editingMember &&
+                                      step < (resubmitting ? 2 : 3)
                                 ? 'Tiếp tục'
                                 : editingMember
                                 ? 'Lưu thông tin người này'
@@ -1313,12 +1275,12 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                                     fontWeight: FontWeight.w800,
                                   ),
                             ),
-                            if (!resubmitting && missingProfile.isEmpty) ...[
+                            if (!resubmitting &&
+                                !editingMember &&
+                                missingProfile.isEmpty) ...[
                               const SizedBox(height: 6),
                               Text(
-                                editingMember
-                                    ? 'Bước $step/2 · ${steps[step]}'
-                                    : 'Bước ${step + 1}/${steps.length} · ${steps[step]}',
+                                'Bước ${step + 1}/${steps.length} · ${steps[step]}',
                                 style: const TextStyle(
                                   color: Color(0xFFDCE5F2),
                                 ),
@@ -1327,8 +1289,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                               Row(
                                 children: [
                                   for (
-                                    var i = editingMember ? 1 : 0;
-                                    i < (editingMember ? 3 : steps.length);
+                                    var i = 0;
+                                    i < steps.length;
                                     i++
                                   )
                                     Expanded(

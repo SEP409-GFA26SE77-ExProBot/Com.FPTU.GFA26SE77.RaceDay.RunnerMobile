@@ -136,8 +136,17 @@ flutter run -d chrome
 
 ## Runner features
 
+- Guest access matches UserWeb: browse events and courses, view published results,
+  search/download/share BIB photos before signing in. Registration, personal
+  activity and photo reports still require login; cancelling login returns to the
+  public screen.
 - Account registration, email OTP verification/resend, password recovery and password change.
-- Event discovery, registration, medical document upload, payment and BIB/QR tickets.
+- Event discovery, registration, health declarations, payment and BIB/QR tickets.
+- Registration forms match UserWeb's medication field, CCCD/passport validation,
+  profile identity lock and per-member BIB names. Each group member has a combined
+  personal/health form and must explicitly accept the health commitment; the final
+  group confirmation covers payment. New forms no longer offer medical document
+  upload; previously saved document references remain available on existing tickets.
 - Profile editing and avatar upload (JPG/PNG/WEBP/GIF, up to 2MB).
 - Identity photo (CCCD/Căn cước or passport) in the profile. A readable CCCD QR fills or corrects the form and the runner saves it. A complete profile, photo included, is required before registering and before showing the check-in QR.
 - Group registration asks for each member's email first. Members with a RaceDay account are filled from their masked profile, which cannot be edited here.
@@ -146,6 +155,11 @@ flutter run -d chrome
 - Event details and tickets link to the published leaderboard and the course map
   for each distance. Registration workflow and race status are displayed separately.
 - Certificates are exported as PNG images after the API confirms eligibility.
+- Prize receipt confirmation requires 1–5 private JPG/PNG/WEBP images (up to 5 MB
+  each). Unreceived-prize reports accept an optional note and optional images.
+  Uploads retain their references for retry, and changed award states require a
+  ticket refresh. Prize and complaint details show the private evidence in-app;
+  expired links are refreshed and storage requests do not include session tokens.
 - Refund requests require the receiving bank, account number and account holder name, alongside the system-error claim. Account numbers remain strings to preserve leading zeroes.
 - Payment history lets the runner add or edit bank details while a refund is `requested`, including automatic/older claims without a bank account. After approval, details are read-only and the status is “Đã duyệt — chờ chuyển khoản”.
 - A refund becomes completed only after the manager confirms the external transfer with a receipt. The runner can view the receipt and approval/transfer times in payment history. A quote or approval alone does not mean money has been transferred.
