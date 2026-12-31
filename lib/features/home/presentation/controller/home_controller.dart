@@ -120,6 +120,7 @@ class HomeController extends ChangeNotifier {
     'Đang mở đăng ký',
     'Sắp mở đăng ký',
     'Đã đóng đăng ký',
+    'Đang chạy',
     'Đã kết thúc',
   ];
 
@@ -427,7 +428,8 @@ class HomeController extends ChangeNotifier {
       }
       final state = e.lifecycle.stateAt(now);
       final status = state.label;
-      if (selectedStatus == 'Đang mở đăng ký' && status != selectedStatus) {
+      if (['Đang mở đăng ký', 'Đang chạy'].contains(selectedStatus) &&
+          status != selectedStatus) {
         return false;
       }
       if (selectedStatus == 'Sắp mở đăng ký' &&

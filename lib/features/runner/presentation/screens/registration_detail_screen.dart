@@ -316,8 +316,8 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                                   : 'Đã thanh toán',
                               money(payment!.amount, payment!.currency),
                             ),
-                          if (race != null)
-                            infoLine('Ngày tổ chức', calendarDate(race!.date)),
+                          if ((r.raceDate ?? race?.date) case final date?)
+                            infoLine('Ngày tổ chức', calendarDate(date)),
                         ],
                       ),
                       if (reconciliation)

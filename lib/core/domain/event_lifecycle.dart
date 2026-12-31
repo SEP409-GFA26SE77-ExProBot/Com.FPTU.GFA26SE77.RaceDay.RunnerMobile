@@ -4,6 +4,7 @@ enum EventRegistrationState {
   loading('Đang kiểm tra trạng thái'),
   unknown('Chưa xác định trạng thái'),
   ended('Đã kết thúc'),
+  running('Đang chạy'),
   cancelled('Đã hủy'),
   suspended('Giải tạm ngưng đăng ký'),
   expired('Đã hết hạn đăng ký'),
@@ -43,6 +44,7 @@ class EventLifecycle {
     if (end != null && end.isBefore(today)) {
       return EventRegistrationState.ended;
     }
+    if (status == 'in-progress') return EventRegistrationState.running;
     // A missing list field is not evidence that the deadline is unrestricted.
     if (loadState == LifecycleLoadState.loading) {
       return EventRegistrationState.loading;

@@ -7,7 +7,7 @@ class RaceDistance {
   final String id, name, currency, startLocation, finishLocation;
   final double km, price, estimatedPrice, elevation;
   final int capacity, registered;
-  final String? startAt, endAt, phaseName;
+  final String? startDate, startAt, endAt, phaseName;
   const RaceDistance({
     required this.id,
     required this.name,
@@ -20,6 +20,7 @@ class RaceDistance {
     required this.startLocation,
     required this.finishLocation,
     required this.elevation,
+    this.startDate,
     this.startAt,
     this.endAt,
     this.phaseName,
@@ -72,6 +73,10 @@ class RaceDetail {
     packageExpiresAt: packageExpiresAt,
   );
 
+  /// Giải nhiều ngày: có cự ly không chạy đúng ngày đầu của giải.
+  bool get hasDistanceDates =>
+      distances.any((d) => d.startDate != null && d.startDate != date);
+
   bool acceptsAt(DateTime now) =>
       lifecycle.stateAt(now) == EventRegistrationState.open;
 
@@ -90,6 +95,7 @@ class Registration {
       data['eventCancellationReason'] as String?;
   String get eventName => data['eventName'] as String? ?? 'Giải chạy';
   String get distanceLabel => data['distanceLabel'] as String? ?? '';
+  String? get raceDate => data['raceDate'] as String?;
   String get fullName => data['fullName'] as String? ?? '';
   bool get isProxy => data['isProxy'] == true;
   bool get requiresTicketClaim => data['requiresTicketClaim'] == true;

@@ -51,6 +51,7 @@ RaceDetail raceDetailFromJson(Json j, {DateTime? utcNow}) {
         capacity: d['capacity'] as int? ?? 0,
         registered: d['registeredCount'] as int? ?? 0,
         elevation: (d['elevationGainM'] as num?)?.toDouble() ?? 0,
+        startDate: d['startDate'] as String?,
         startAt: d['startAt'] as String?,
         endAt: d['endAt'] as String?,
         phaseName: preview.phaseName,
