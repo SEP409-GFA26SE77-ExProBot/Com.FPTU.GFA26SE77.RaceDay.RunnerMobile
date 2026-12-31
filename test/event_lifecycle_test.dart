@@ -223,6 +223,7 @@ void main() {
   test('terminal states, local end date and suspension take precedence', () {
     for (final entry in {
       'completed': EventRegistrationState.ended,
+      'in-progress': EventRegistrationState.running,
       'cancelled': EventRegistrationState.cancelled,
       'suspended': EventRegistrationState.suspended,
       'closed': EventRegistrationState.closed,

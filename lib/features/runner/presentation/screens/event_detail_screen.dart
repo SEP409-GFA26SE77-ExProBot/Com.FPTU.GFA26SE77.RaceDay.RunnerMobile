@@ -469,6 +469,11 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
+                              if (r.hasDistanceDates)
+                                infoLine(
+                                  'Ngày chạy',
+                                  calendarDate(item.startDate ?? r.date),
+                                ),
                               if (shortTime(item.startAt).isNotEmpty)
                                 infoLine(
                                   'Giờ chạy',

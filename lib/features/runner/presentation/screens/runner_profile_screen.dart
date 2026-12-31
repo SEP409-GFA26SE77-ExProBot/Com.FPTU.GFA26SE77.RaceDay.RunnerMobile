@@ -1,25 +1,37 @@
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/errors/app_exceptions.dart';
 import '../../../authentication/domain/entities/user_entity.dart';
+import '../../domain/identity_photo.dart';
+import '../../domain/profile_completeness.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/registration_form_values.dart';
 import '../../domain/registration_validation.dart';
 import '../../domain/runner_repository.dart';
 import '../../data/runner_activity_api.dart';
 import '../widgets/activity_widgets.dart';
+import '../widgets/identity_photo_field.dart';
 import '../widgets/runner_terms_links.dart';
 import '../../../authentication/presentation/screens/account_screen.dart';
 
 class RunnerProfileScreen extends StatefulWidget {
   final UserEntity user;
   final RunnerRepository repository;
+  final RunnerActivityApi? activityApi;
+  final ImagePicker? imagePicker;
+
+  /// Mở từ chỗ bị chặn vì hồ sơ chưa đủ: lưu đủ thì tự quay lại chỗ đó.
+  final bool returnWhenComplete;
 
   const RunnerProfileScreen({
     super.key,
     required this.user,
     required this.repository,
+    this.activityApi,
+    this.imagePicker,
+    this.returnWhenComplete = false,
   });
 
   @override
@@ -31,6 +43,8 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _idNumberController = TextEditingController();
+  late final activityApi =
+      widget.activityApi ?? RunnerActivityApi(token: widget.user.token);
 
   RunnerProfile? profile;
   DateTime? dateOfBirth;
@@ -38,8 +52,13 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
   bool loading = true;
   bool saving = false;
   bool uploadingAvatar = false;
+  bool uploadingPhoto = false;
   String? error;
   String? success;
+  String? photoNotice;
+
+  /// Các ô vừa bị sửa theo CCCD, để VĐV kiểm tra lại trước khi lưu.
+  Set<String> corrected = {};
 
   Map<String, dynamic> get fields =>
       profile?.fields ?? const <String, dynamic>{};
@@ -67,10 +86,13 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
   }
 
   Future<void> _load() async {
+    if (uploadingPhoto) return;
     setState(() {
       loading = true;
       error = null;
       success = null;
+      photoNotice = null;
+      corrected = {};
     });
     try {
       final loaded = await widget.repository.profile();
@@ -122,9 +144,69 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
     if (selected != null) {
       setState(() {
         dateOfBirth = selected;
+        corrected.remove('dateOfBirth');
         success = null;
       });
     }
+  }
+
+  String? get _birthDate => dateOfBirth == null
+      ? null
+      : '${dateOfBirth!.year.toString().padLeft(4, '0')}-'
+            '${dateOfBirth!.month.toString().padLeft(2, '0')}-'
+            '${dateOfBirth!.day.toString().padLeft(2, '0')}';
+
+  String? get _idNumberProblem => identityNumberProblem(
+    _idNumberController.text,
+    fields['hasIdentityPhoto'] == true
+        ? fields['identityDocumentType'] as String?
+        : null,
+  );
+
+  /// Số đã lưu từ trước mà không đổi thì không chặn lưu các ô khác, chỉ nhắc dưới ô.
+  bool get _idNumberChanged =>
+      _idNumberController.text.trim().toUpperCase() !=
+      (fields['idNumber']?.toString() ?? '').trim().toUpperCase();
+
+  /// Ảnh đã được lưu. Các ô điền theo CCCD chỉ được lưu khi VĐV bấm «Lưu hồ sơ».
+  void _photoUploaded(Json result) {
+    if (!mounted) return;
+    final card = result['fields'];
+    final filled = applyCardFields({
+      'fullName': _nameController.text,
+      'idNumber': _idNumberController.text,
+      'dateOfBirth': _birthDate ?? '',
+      'gender': {1: 'Male', 2: 'Female'}[gender] ?? '',
+    }, card is Map ? Json.from(card) : const {});
+    final missing = [
+      ...?(fields['missingProfileFields'] as List?)?.where(
+        (field) => field != 'identityPhoto',
+      ),
+    ];
+    setState(() {
+      profile = RunnerProfile({
+        ...fields,
+        'hasIdentityPhoto': true,
+        'identityPhotoUploadedAt': result['uploadedAt'],
+        'identityDocumentType': result['documentType'],
+        'isGuardianDocument': result['isGuardianDocument'],
+        'missingProfileFields': missing,
+      });
+      final values = filled.values;
+      if (values['fullName'] case final name?) _nameController.text = name;
+      if (values['idNumber'] case final id?) _idNumberController.text = id;
+      if (values['dateOfBirth'] case final date?) {
+        dateOfBirth = DateTime.tryParse(date);
+      }
+      if (values['gender'] case final value?) gender = _genderCode(value);
+      corrected = filled.corrected;
+      success = null;
+      photoNotice = values.isNotEmpty
+          ? 'Đã lưu ảnh và điền thông tin theo CCCD. Kiểm tra lại rồi bấm «Lưu hồ sơ».'
+          : missing.isNotEmpty
+          ? 'Đã lưu ảnh. Nhập đủ thông tin bên dưới rồi bấm «Lưu hồ sơ».'
+          : 'Đã lưu ảnh.';
+    });
   }
 
   Future<void> _save() async {
@@ -169,7 +251,14 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
         gender = _genderCode(updated.fields['gender']);
         saving = false;
         success = 'Đã lưu hồ sơ runner.';
+        photoNotice = null;
+        corrected = {};
       });
+      if (widget.returnWhenComplete &&
+          missingProfileLabels(updated.fields).isEmpty) {
+        activityMessage(context, 'Đã lưu hồ sơ runner.');
+        Navigator.pop(context);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -240,27 +329,36 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
     dateOfBirth != null,
     gender != 0,
     _idNumberController.text.trim().isNotEmpty,
+    fields['hasIdentityPhoto'] == true,
   ].where((complete) => complete).length;
 
-  InputDecoration _decoration(String label, {Widget? suffixIcon}) =>
-      InputDecoration(
-        labelText: label,
-        suffixIcon: suffixIcon,
-        filled: true,
-        fillColor: AppColors.surfaceMuted,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.border),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.border),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-        ),
-      );
+  /// [field]: ô có thể điền theo CCCD, bị sửa thì ghi chú dưới ô.
+  InputDecoration _decoration(
+    String label, {
+    Widget? suffixIcon,
+    String? field,
+    String? helperText,
+  }) => InputDecoration(
+    labelText: label,
+    suffixIcon: suffixIcon,
+    helperText: corrected.contains(field) ? 'Đã sửa theo CCCD' : helperText,
+    helperMaxLines: 3,
+    errorMaxLines: 3,
+    filled: true,
+    fillColor: AppColors.surfaceMuted,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppColors.border),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppColors.border),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -279,7 +377,8 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
         ? widget.user.username
         : _nameController.text.trim();
     final email = fields['email']?.toString() ?? widget.user.email ?? '';
-    final progress = _completedFields / 5;
+    final progress = _completedFields / 6;
+    final missing = missingProfileLabels(fields);
 
     return Center(
       child: ConstrainedBox(
@@ -331,6 +430,34 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                 _MessageCard(message: success!, isSuccess: true),
                 const SizedBox(height: 12),
               ],
+              if (missing.isNotEmpty) ...[
+                _MessageCard(
+                  message:
+                      'Hồ sơ chưa đủ để đăng ký giải. Còn thiếu: ${missing.map((label) => label[0].toLowerCase() + label.substring(1)).join(', ')}.',
+                ),
+                const SizedBox(height: 12),
+              ],
+              _SectionCard(
+                icon: Icons.badge_outlined,
+                title: 'Ảnh giấy tờ tùy thân',
+                subtitle: fields['hasIdentityPhoto'] == true
+                    ? 'Đã có ảnh'
+                    : 'Chưa có ảnh',
+                children: [
+                  IdentityPhotoField(
+                    profile: fields,
+                    dateOfBirth: dateOfBirth,
+                    api: activityApi,
+                    picker: widget.imagePicker,
+                    enabled: !saving,
+                    notice: photoNotice,
+                    onBusy: (busy) {
+                      if (mounted) setState(() => uploadingPhoto = busy);
+                    },
+                    onUploaded: _photoUploaded,
+                  ),
+                ],
+              ),
               Form(
                 key: _formKey,
                 child: Column(
@@ -344,7 +471,10 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                           controller: _nameController,
                           textCapitalization: TextCapitalization.words,
                           textInputAction: TextInputAction.next,
-                          decoration: _decoration('Họ và tên'),
+                          decoration: _decoration(
+                            'Họ và tên',
+                            field: 'fullName',
+                          ),
                           validator: (value) {
                             if (value == null || value.trim().isEmpty) {
                               return 'Vui lòng nhập họ tên.';
@@ -354,7 +484,10 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                             }
                             return null;
                           },
-                          onChanged: (_) => setState(() => success = null),
+                          onChanged: (_) => setState(() {
+                            corrected.remove('fullName');
+                            success = null;
+                          }),
                         ),
                         const SizedBox(height: 14),
                         TextFormField(
@@ -384,6 +517,7 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                           child: InputDecorator(
                             decoration: _decoration(
                               'Ngày sinh',
+                              field: 'dateOfBirth',
                               suffixIcon: const Icon(
                                 Icons.calendar_month_outlined,
                               ),
@@ -404,6 +538,7 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                             child: TextButton.icon(
                               onPressed: () => setState(() {
                                 dateOfBirth = null;
+                                corrected.remove('dateOfBirth');
                                 success = null;
                               }),
                               icon: const Icon(Icons.close, size: 16),
@@ -412,8 +547,9 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                           ),
                         const SizedBox(height: 8),
                         DropdownButtonFormField<int>(
+                          key: ValueKey('gender-$gender'),
                           initialValue: gender,
-                          decoration: _decoration('Giới tính'),
+                          decoration: _decoration('Giới tính', field: 'gender'),
                           items: const [
                             DropdownMenuItem(
                               value: 0,
@@ -424,6 +560,7 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                           ],
                           onChanged: (value) => setState(() {
                             gender = value ?? 0;
+                            corrected.remove('gender');
                             success = null;
                           }),
                         ),
@@ -433,21 +570,19 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                           textCapitalization: TextCapitalization.characters,
                           textInputAction: TextInputAction.done,
                           decoration: _decoration(
-                            'CCCD / CMND / hộ chiếu',
+                            'Số CCCD hoặc hộ chiếu',
+                            field: 'idNumber',
+                            helperText: _idNumberChanged
+                                ? null
+                                : _idNumberProblem,
                             suffixIcon: const Icon(Icons.badge_outlined),
                           ),
-                          validator: (value) {
-                            final id = value?.trim() ?? '';
-                            if (id.isEmpty ||
-                                RegExp(r'^\d{9}$|^\d{12}$').hasMatch(id) ||
-                                RegExp(
-                                  r'^[A-Za-z][A-Za-z0-9]{5,11}$',
-                                ).hasMatch(id)) {
-                              return null;
-                            }
-                            return 'Nhập CMND 9 số, CCCD 12 số hoặc hộ chiếu hợp lệ.';
-                          },
-                          onChanged: (_) => setState(() => success = null),
+                          validator: (_) =>
+                              _idNumberChanged ? _idNumberProblem : null,
+                          onChanged: (_) => setState(() {
+                            corrected.remove('idNumber');
+                            success = null;
+                          }),
                         ),
                       ],
                     ),
@@ -455,7 +590,9 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                       width: double.infinity,
                       height: 54,
                       child: FilledButton.icon(
-                        onPressed: saving || uploadingAvatar ? null : _save,
+                        onPressed: saving || uploadingAvatar || uploadingPhoto
+                            ? null
+                            : _save,
                         icon: saving
                             ? const SizedBox.square(
                                 dimension: 18,
@@ -595,7 +732,7 @@ class _ProfileHeader extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '$completedFields/5',
+                  '$completedFields/6',
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,

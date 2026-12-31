@@ -547,11 +547,11 @@ void main() {
   testWidgets(
     'all three complete legal documents are available inside mobile',
     (tester) async {
-      final docs =
-          jsonDecode(
-                await rootBundle.loadString('assets/legal/runner_terms.json'),
-              )
-              as Map;
+      // File trên 50 KB được đọc ở isolate riêng nên phải chờ ngoài đồng hồ giả của test.
+      Future<String?> load() => tester.runAsync(
+        () => rootBundle.loadString('assets/legal/runner_terms.json'),
+      );
+      final docs = jsonDecode((await load())!) as Map;
       for (final (key, count) in [
         ('terms', 16),
         ('ticket', 12),
@@ -560,7 +560,7 @@ void main() {
         expect(docs[key]['sections'], hasLength(count));
         expect(
           docs[key]['updatedLabel'],
-          key == 'terms' ? '28/12/2026' : '06/12/2026',
+          key == 'terms' ? '31/12/2026' : '06/12/2026',
         );
         expect(
           docs[key]['sections'].every(
@@ -570,7 +570,10 @@ void main() {
         );
       }
       await show(tester, const Scaffold(body: RunnerTermsLinks()));
-      await tap(tester, 'Điều khoản mua vé & hoàn tiền');
+      await tester.tap(find.text('Điều khoản mua vé & hoàn tiền'));
+      await tester.pump();
+      await load();
+      await tester.pumpAndSettle();
       expect(
         find.text('Điều khoản mua vé và hoàn tiền — RaceDay'),
         findsOneWidget,

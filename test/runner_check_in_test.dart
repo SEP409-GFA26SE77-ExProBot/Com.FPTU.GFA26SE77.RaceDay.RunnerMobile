@@ -11,6 +11,7 @@ import 'package:runner_mobile/features/runner/data/runner_activity_api.dart';
 import 'package:runner_mobile/features/runner/domain/runner_models.dart';
 import 'package:runner_mobile/features/runner/presentation/screens/registration_detail_screen.dart';
 import 'package:runner_mobile/features/runner/presentation/screens/registration_list_screen.dart';
+import 'package:runner_mobile/features/runner/presentation/screens/runner_profile_screen.dart';
 import 'package:runner_mobile/features/runner/presentation/widgets/runner_widgets.dart';
 
 import 'support/fake_runner_repository.dart';
@@ -245,6 +246,65 @@ void main() {
     expect(find.text('Tôi muốn check-in'), findsNothing);
     expect(calls.last, endsWith('/event/registrations/r1/activate-ticket'));
     expect(calls.last, startsWith('POST'));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('an incomplete profile is explained where the QR would appear', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(700, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = _InactiveRepository();
+    const reason =
+        'Hồ sơ của bạn còn thiếu: ảnh CCCD hoặc hộ chiếu. Hãy hoàn thiện hồ sơ trước khi lấy mã QR check-in.';
+    var body = {'error': reason, 'code': 'PROFILE_INCOMPLETE'};
+    final api = RunnerActivityApi(
+      token: 'test',
+      client: ApiClient(
+        client: MockClient(
+          (request) async => request.url.path.endsWith('/activate-ticket')
+              ? http.Response.bytes(utf8.encode(jsonEncode(body)), 400)
+              : http.Response('{}', 404),
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RegistrationDetailScreen(
+          registrationId: 'r1',
+          user: _user,
+          repository: repo,
+          activityApi: api,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final complete = find.widgetWithText(FilledButton, 'Hoàn thiện hồ sơ');
+    expect(complete, findsNothing);
+
+    await tester.tap(find.text('Tôi muốn check-in'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QrImageView), findsNothing);
+    expect(find.text(reason), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+
+    await tester.tap(complete);
+    await tester.pumpAndSettle();
+    expect(find.byType(RunnerProfileScreen), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Lưu hồ sơ'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RunnerProfileScreen), findsNothing);
+    expect(find.text(reason), findsNothing);
+    expect(find.text('Tôi muốn check-in'), findsOneWidget);
+
+    // Lỗi khác vẫn báo như cũ, không mời hoàn thiện hồ sơ.
+    body = {'error': 'Chưa đến giờ check-in.'};
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    await tester.tap(find.text('Tôi muốn check-in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chưa đến giờ check-in.'), findsOneWidget);
+    expect(complete, findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 }

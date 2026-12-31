@@ -5,10 +5,12 @@ import 'package:flutter/rendering.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../authentication/domain/entities/user_entity.dart';
+import '../../domain/profile_completeness.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
 import '../widgets/runner_widgets.dart';
 import '../widgets/activity_widgets.dart';
+import '../widgets/profile_incomplete_panel.dart';
 import '../widgets/registration_progress_panel.dart';
 import '../widgets/prize_award_panel.dart';
 import '../widgets/bib_preview.dart';
@@ -257,6 +259,9 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                           ['confirmed', 'finished'].contains(r.status))
                         _TicketPanel(
                           registration: r,
+                          user: widget.user,
+                          repository: widget.repository,
+                          activityApi: activityApi,
                           activate: () async {
                             final data = await activityApi.activateTicket(r.id);
                             if (!mounted) return;
@@ -316,8 +321,8 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                                   : 'Đã thanh toán',
                               money(payment!.amount, payment!.currency),
                             ),
-                          if (race != null)
-                            infoLine('Ngày tổ chức', calendarDate(race!.date)),
+                          if ((r.raceDate ?? race?.date) case final date?)
+                            infoLine('Ngày tổ chức', calendarDate(date)),
                         ],
                       ),
                       if (reconciliation)
@@ -471,7 +476,10 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
                               calendarDate(r.data['dateOfBirth'] as String?),
                             ),
                           infoLine('Giới tính', r.data['gender'] as String?),
-                          infoLine('CCCD/CMND', r.data['idNumber'] as String?),
+                          infoLine(
+                            'CCCD / hộ chiếu',
+                            r.data['idNumber'] as String?,
+                          ),
                           infoLine(
                             'Liên hệ khẩn cấp',
                             r.data['emergencyName'] as String?,
@@ -549,9 +557,18 @@ class _RegistrationDetailScreenState extends State<RegistrationDetailScreen>
 
 class _TicketPanel extends StatefulWidget {
   final Registration registration;
+  final UserEntity user;
+  final RunnerRepository repository;
+  final RunnerActivityApi activityApi;
   final Future<void> Function() activate;
 
-  const _TicketPanel({required this.registration, required this.activate});
+  const _TicketPanel({
+    required this.registration,
+    required this.user,
+    required this.repository,
+    required this.activityApi,
+    required this.activate,
+  });
 
   @override
   State<_TicketPanel> createState() => _TicketPanelState();
@@ -561,9 +578,15 @@ class _TicketPanelState extends State<_TicketPanel> {
   final qrKey = GlobalKey();
   bool saving = false, activating = false;
 
+  /// Hồ sơ chưa đủ nên máy chủ chưa cấp QR; câu báo nêu các mục còn thiếu.
+  String? incomplete;
+
   Future<void> showCheckInQr() async {
     if (activating) return;
-    setState(() => activating = true);
+    setState(() {
+      activating = true;
+      incomplete = null;
+    });
     try {
       await widget.activate();
       if (mounted) {
@@ -573,7 +596,12 @@ class _TicketPanelState extends State<_TicketPanel> {
         );
       }
     } catch (e) {
-      if (mounted) activityMessage(context, e.toString());
+      if (!mounted) return;
+      if (isProfileIncomplete(e)) {
+        setState(() => incomplete = e.toString());
+      } else {
+        activityMessage(context, e.toString());
+      }
     } finally {
       if (mounted) setState(() => activating = false);
     }
@@ -685,6 +713,15 @@ class _TicketPanelState extends State<_TicketPanel> {
           const Text(
             'Bấm nút bên dưới để hiện mã QR, rồi đưa cho nhân viên quét.',
           ),
+          if (incomplete != null)
+            ProfileIncompletePanel(
+              title: 'Hồ sơ chưa đủ',
+              message: incomplete!,
+              user: widget.user,
+              repository: widget.repository,
+              activityApi: widget.activityApi,
+              onReturn: () => setState(() => incomplete = null),
+            ),
           FilledButton.icon(
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.primaryDark,

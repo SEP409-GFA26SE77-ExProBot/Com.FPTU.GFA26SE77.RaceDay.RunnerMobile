@@ -180,10 +180,13 @@ class _RegisteredEventsScreenState extends State<RegisteredEventsScreen> {
                         fit: BoxFit.cover,
                       ),
                     ),
-                  if (row.event['date'] != null)
+                  if ((row.registration.raceDate ?? row.event['date']) != null)
                     infoLine(
                       'Ngày tổ chức',
-                      calendarDate(row.event['date'] as String?),
+                      calendarDate(
+                        row.registration.raceDate ??
+                            row.event['date'] as String?,
+                      ),
                     ),
                   infoLine('Địa điểm', row.event['location'] as String?),
                   StatusPill(row.registration.statusLabel),

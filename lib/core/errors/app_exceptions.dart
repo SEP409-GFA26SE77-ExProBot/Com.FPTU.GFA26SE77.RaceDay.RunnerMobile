@@ -1,6 +1,8 @@
 class AppException implements Exception {
   final String message;
   final int? statusCode;
+
+  /// Mã lỗi máy chủ trả kèm câu báo, ví dụ `PROFILE_INCOMPLETE`.
   final String? code;
 
   AppException(this.message, [this.statusCode, this.code]);

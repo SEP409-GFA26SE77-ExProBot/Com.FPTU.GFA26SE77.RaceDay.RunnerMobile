@@ -324,7 +324,7 @@ class _PaymentScreenState extends State<PaymentScreen>
                         (m) => m.requiresTicketClaim,
                       )) ...[
                         const RunnerNotice(
-                          'Mỗi VĐV nhận link qua email để nhận vé trong tài khoản cá nhân.',
+                          'Ai đã có tài khoản RaceDay thấy vé ngay trong «Đăng ký của tôi». Người chưa có nhận link qua email để tạo tài khoản và nhận vé.',
                         ),
                         OutlinedButton.icon(
                           onPressed: () => Navigator.push(

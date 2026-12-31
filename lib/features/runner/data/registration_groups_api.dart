@@ -26,6 +26,15 @@ class RegistrationGroupsApi {
         : result['message'] as String? ?? 'CCCD đã được đăng ký trên giải.';
   }
 
+  /// Email nhận vé của người được đăng ký hộ đã có tài khoản chưa, kèm hồ sơ đã che.
+  Future<Json> lookupMember(String eventId, String email) async => Json.from(
+    await client.post(
+      '$_base/event/${Uri.encodeComponent(eventId)}/registration-groups/lookup-member',
+      token: token,
+      body: {'email': email},
+    ),
+  );
+
   Future<RegistrationGroup> create(String eventId, List<Json> members) async =>
       RegistrationGroup(
         Map<String, dynamic>.from(

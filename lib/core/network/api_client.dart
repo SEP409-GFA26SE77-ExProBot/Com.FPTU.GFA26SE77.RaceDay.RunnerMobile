@@ -150,8 +150,8 @@ class ApiClient {
     try {
       final data = jsonDecode(utf8.decode(response.bodyBytes));
       if (data is Map) {
-        code = data['code'] as String?;
         message = (data['error'] ?? data['message'] ?? message).toString();
+        code = data['code']?.toString();
       }
     } catch (_) {}
     throw AppException(message, response.statusCode, code);

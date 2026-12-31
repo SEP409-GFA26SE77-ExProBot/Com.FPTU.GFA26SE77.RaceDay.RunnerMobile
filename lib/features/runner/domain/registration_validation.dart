@@ -1,3 +1,5 @@
+import 'identity_photo.dart';
+
 /// Shared by date picker and validation, including leap-day boundaries.
 DateTime runnerBirthDateAtAge(DateTime now, int age) {
   final local = now.toLocal();
@@ -36,10 +38,7 @@ String? validateRegistrationField(String key, String value, {DateTime? today}) {
       return 'Nhập SĐT Việt Nam hợp lệ (0901234567).';
     }
   }
-  if (key == 'idNumber' &&
-      !RegExp(r'^(\d{9}|\d{12}|[A-Za-z][A-Za-z0-9]{5,11})$').hasMatch(v)) {
-    return 'CCCD/CMND gồm 9 hoặc 12 chữ số; hộ chiếu 6–12 ký tự bắt đầu bằng chữ.';
-  }
+  if (key == 'idNumber') return identityNumberProblem(v);
   if (key == 'bloodType' &&
       !RegExp(r'^(AB|A|B|O)[+-]?$', caseSensitive: false).hasMatch(v)) {
     return 'Nhóm máu: O, A, B, AB; có thể kèm + hoặc -.';

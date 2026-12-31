@@ -97,6 +97,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // Mục ảnh giấy tờ nằm trên cùng nên phải cuộn xuống phần thông tin.
+      await tester.scrollUntilVisible(
+        find.text('02/01/2000'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('02/01/2000'), findsOneWidget);
       expect(
         tester

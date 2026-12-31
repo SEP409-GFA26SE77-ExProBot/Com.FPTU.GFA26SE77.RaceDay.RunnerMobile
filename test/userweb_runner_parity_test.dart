@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:runner_mobile/core/errors/app_exceptions.dart';
 import 'package:runner_mobile/features/runner/data/registration_draft_store.dart';
+import 'package:runner_mobile/features/runner/data/registration_groups_api.dart';
 import 'package:runner_mobile/features/runner/data/runner_mappers.dart';
 import 'package:runner_mobile/features/runner/domain/runner_models.dart';
 import 'package:runner_mobile/features/runner/domain/registration_form_rules.dart';
@@ -11,6 +13,7 @@ import 'package:runner_mobile/features/runner/presentation/controllers/payment_c
 import 'package:runner_mobile/features/runner/presentation/screens/registration_form_screen.dart';
 import 'package:runner_mobile/features/runner/presentation/widgets/pledge_widgets.dart';
 import 'package:runner_mobile/features/runner/presentation/screens/registration_detail_screen.dart';
+import 'package:runner_mobile/features/runner/presentation/screens/runner_profile_screen.dart';
 import 'package:runner_mobile/features/authentication/domain/entities/user_entity.dart';
 import 'support/fake_runner_repository.dart';
 
@@ -66,6 +69,43 @@ class PendingReadRepository extends FakeRunnerRepository {
     detailReads++;
     if (failRead) throw Exception('offline');
     return reg;
+  }
+}
+
+/// Email của người được đăng ký hộ chưa có tài khoản RaceDay.
+class NewMemberGroups extends RegistrationGroupsApi {
+  NewMemberGroups() : super(token: 'test');
+  @override
+  Future<Json> lookupMember(String eventId, String email) async => {
+    'status': 'no_account',
+  };
+}
+
+/// Hồ sơ có thể còn thiếu; bổ sung xong thì máy chủ hết báo thiếu.
+class ProfileRepository extends FakeRunnerRepository {
+  List<String> missing = [];
+  bool refuse = false;
+  @override
+  Future<RunnerProfile> profile() async =>
+      RunnerProfile({...profileData, 'missingProfileFields': missing});
+  @override
+  Future<RunnerProfile> updateProfile(Json body) async {
+    profileData.addAll(body);
+    missing = [];
+    return profile();
+  }
+
+  @override
+  Future<Registration> createRegistration(String eventId, Json body) async {
+    if (refuse) {
+      missing = ['identityPhoto'];
+      throw AppException(
+        'Hồ sơ của bạn còn thiếu: ảnh CCCD hoặc hộ chiếu.',
+        400,
+        'PROFILE_INCOMPLETE',
+      );
+    }
+    return super.createRegistration(eventId, body);
   }
 }
 
@@ -204,7 +244,7 @@ void main() {
       ).save({...validForm(), 'shirtSize': 'M'});
       await openForm(tester, repo);
       await tapVisible(tester, find.byKey(const Key('form-next')));
-      expect(find.textContaining('hộ chiếu:'), findsOneWidget);
+      expect(find.textContaining('người giám hộ'), findsOneWidget);
       await tapVisible(tester, find.byKey(const ValueKey('shirtSize-M')));
       await tester.tap(find.text('Để trống / Chọn size').last);
       await tester.pumpAndSettle();
@@ -582,6 +622,7 @@ void main() {
             'medicalCodes': ['cardiovascular'],
           },
           memberNumber: 2,
+          groupsApi: NewMemberGroups(),
         ),
       ),
     );
@@ -599,11 +640,129 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets(
+    'incomplete profile shows what is missing, then returns to the form',
+    (tester) async {
+      final repo = ProfileRepository()
+        ..hasRegistration = false
+        ..missing = ['phone', 'identityPhoto'];
+      await openForm(tester, repo);
+      expect(find.text('Hoàn thiện hồ sơ để đăng ký'), findsOneWidget);
+      expect(find.text('• Số điện thoại'), findsOneWidget);
+      expect(find.text('• Ảnh CCCD hoặc hộ chiếu'), findsOneWidget);
+      expect(find.byKey(const Key('form-next')), findsNothing);
+      expect(find.byKey(const Key('distance-d1')), findsNothing);
+
+      await tapVisible(
+        tester,
+        find.widgetWithText(FilledButton, 'Hoàn thiện hồ sơ'),
+      );
+      expect(find.byType(RunnerProfileScreen), findsOneWidget);
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Lưu hồ sơ'));
+      expect(find.byType(RunnerProfileScreen), findsNothing);
+      expect(find.byKey(const Key('distance-d1')), findsOneWidget);
+      expect(find.byKey(const Key('form-next')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('own ID number follows the profile even with an older draft', (
+    tester,
+  ) async {
+    final repo = ProfileRepository()..hasRegistration = false;
+    repo.profileData.addAll({
+      'fullName': 'Nguyễn Văn An',
+      'dateOfBirth': '1999-03-12',
+      'gender': 2,
+      'idNumber': '001099012345',
+    });
+    await const RegistrationDraftStore('u1', 'e1').save(validForm());
+    await openForm(tester, repo);
+    await tapVisible(tester, find.byKey(const Key('form-next')));
+    String text(String key) => tester
+        .widget<TextFormField>(find.byKey(Key('field-$key')))
+        .controller!
+        .text;
+    expect(text('idNumber'), '001099012345');
+    // Nháp lưu trước khi hồ sơ được sửa theo CCCD: lấy lại theo hồ sơ.
+    expect(text('fullName'), 'Nguyễn Văn An');
+    expect(text('dateOfBirth'), '1999-03-12');
+    expect(find.text('Nữ'), findsOneWidget);
+    expect(
+      tester
+          .widget<EditableText>(
+            find.descendant(
+              of: find.byKey(const Key('field-idNumber')),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .readOnly,
+      isTrue,
+    );
+    expect(find.textContaining('Muốn đổi, hãy cập nhật'), findsOneWidget);
+
+    // VĐV sửa họ tên trong form rồi mở lại: hồ sơ không đổi nên giữ bản đã sửa.
+    await tester.enterText(
+      find.byKey(const Key('field-fullName')),
+      'Nguyễn Văn An B',
+    );
+    await tapVisible(tester, find.byKey(const Key('form-next')));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await openForm(tester, repo);
+    await tapVisible(tester, find.byKey(const Key('form-next')));
+    expect(text('fullName'), 'Nguyễn Văn An B');
+    expect(text('idNumber'), '001099012345');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'server refusal for an incomplete profile replaces the form with the list',
+    (tester) async {
+      final repo = ProfileRepository()
+        ..hasRegistration = false
+        ..refuse = true;
+      await const RegistrationDraftStore('u1', 'e1').save(validForm());
+      await openForm(tester, repo);
+      for (var i = 0; i < 4; i++) {
+        await tapVisible(tester, find.byKey(const Key('form-next')));
+      }
+      expect(find.text('Hoàn thiện hồ sơ để đăng ký'), findsOneWidget);
+      expect(find.text('• Ảnh CCCD hoặc hộ chiếu'), findsOneWidget);
+      expect(find.byKey(const Key('form-next')), findsNothing);
+      expect(repo.createCalls, 0);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'a rejected registration can be resubmitted with a thin profile',
+    (tester) async {
+      final repo = ProfileRepository()
+        ..status = 'rejected'
+        ..createdBody = validForm()
+        ..missing = ['identityPhoto'];
+      await openForm(tester, repo, rejected: true);
+      expect(find.byKey(const Key('form-next')), findsOneWidget);
+      expect(find.text('Hoàn thiện hồ sơ để đăng ký'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   test('passport and medication rules match UserWeb', () {
-    for (final id in ['012345678901', '123456789', 'B1234567', 'ab1234']) {
+    for (final id in ['012345678901', 'B1234567', 'ab1234']) {
       expect(validateRegistrationField('idNumber', id), isNull, reason: id);
     }
-    for (final id in ['123456', 'A1234', 'B1234567890123', 'B123-456']) {
+    // CMND 9 số không còn được nhận.
+    for (final id in [
+      '123456789',
+      '123456',
+      'A1234',
+      'B1234567890123',
+      'B123-456',
+    ]) {
       expect(validateRegistrationField('idNumber', id), isNotNull, reason: id);
     }
     expect(
@@ -667,6 +826,7 @@ void main() {
                         user: runner,
                         repository: repo,
                         memberNumber: 2,
+                        groupsApi: NewMemberGroups(),
                         groupMember: {
                           ...validForm(),
                           'isSelf': false,
