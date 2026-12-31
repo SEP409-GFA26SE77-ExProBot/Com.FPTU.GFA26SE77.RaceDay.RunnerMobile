@@ -1195,7 +1195,7 @@ void main() {
     expect(find.text('Đổi ảnh đại diện'), findsOneWidget);
     expect(find.text('Đổi mật khẩu'), findsOneWidget);
     final scrollable = find.byType(Scrollable).first;
-    final name = find.byType(TextFormField).first;
+    final name = find.widgetWithText(TextFormField, 'Họ và tên');
     await tester.scrollUntilVisible(name, 150, scrollable: scrollable);
     await tester.enterText(name, 'Runner Updated');
 

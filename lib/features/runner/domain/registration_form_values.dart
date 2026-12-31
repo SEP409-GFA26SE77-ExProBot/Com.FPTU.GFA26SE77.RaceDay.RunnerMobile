@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+const genderLabels = {'Male': 'Nam', 'Female': 'Nữ', 'Other': 'Khác'};
+
 /// IAM uses 0 for unknown; saved registrations may use 0/3 for Other.
 String? registrationGender(Object? raw, {bool fromProfile = false}) {
   final value = raw?.toString().trim().toLowerCase();

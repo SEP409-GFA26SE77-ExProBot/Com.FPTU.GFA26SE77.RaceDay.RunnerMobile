@@ -75,10 +75,12 @@ String? validateHealthFile(String name, int bytes) {
 }
 
 /// Mirrors UserWeb register/page.tsx step validation; API still validates on submit.
+/// [locked]: các ô lấy từ hồ sơ, máy chủ đã kiểm nên form không kiểm lại.
 Map<String, String> validateRunnerStep(
   int step,
   Json data, {
   DateTime? today,
+  Iterable<String> locked = const [],
 }) {
   final errors = <String, String>{};
   String value(String key) => data[key]?.toString().trim() ?? '';
@@ -138,5 +140,6 @@ Map<String, String> validateRunnerStep(
   if (step == 3 && data['paymentTermsAccepted'] != true) {
     errors['paymentTermsAccepted'] = 'Cần chấp nhận điều khoản thanh toán.';
   }
+  locked.forEach(errors.remove);
   return errors;
 }

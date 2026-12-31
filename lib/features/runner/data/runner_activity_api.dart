@@ -79,6 +79,28 @@ class RunnerActivityApi {
         ),
       );
 
+  /// Ảnh được lưu ngay. `fields` trong kết quả là thông tin đọc được từ mã QR trên CCCD.
+  Future<Json> uploadIdentityPhoto(
+    Uint8List bytes, {
+    required String documentType,
+    required bool isGuardianDocument,
+  }) async => Json.from(
+    await client.upload(
+      url('iam/me/identity-photo'),
+      token: token,
+      filename: 'identity-photo.jpg',
+      bytes: bytes,
+      fields: {
+        'documentType': documentType,
+        'isGuardianDocument': '$isGuardianDocument',
+        'consent': 'true',
+      },
+    ),
+  );
+
+  Future<Uint8List> identityPhoto() =>
+      client.imageBytes(url('iam/me/identity-photo'), token: token);
+
   Future<ActivityPage> photos(
     String eventId,
     String bib, {

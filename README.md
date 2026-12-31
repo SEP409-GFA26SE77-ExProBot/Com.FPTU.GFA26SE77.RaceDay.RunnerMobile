@@ -139,6 +139,8 @@ flutter run -d chrome
 - Account registration, email OTP verification/resend, password recovery and password change.
 - Event discovery, registration, medical document upload, payment and BIB/QR tickets.
 - Profile editing and avatar upload (JPG/PNG/WEBP/GIF, up to 2MB).
+- Identity photo (CCCD/Căn cước or passport) in the profile. A readable CCCD QR fills or corrects the form and the runner saves it. A complete profile, photo included, is required before registering and before showing the check-in QR.
+- Group registration asks for each member's email first. Members with a RaceDay account are filled from their masked profile, which cannot be edited here.
 - **Hoạt động** tab: BIB photo search, photo download/report, personal results,
   certificates, payment/refund history and complaints with evidence attachments.
 - Event details and tickets link to the published leaderboard and the course map

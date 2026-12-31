@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -6,15 +7,19 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/errors/app_exceptions.dart';
 import '../../../authentication/domain/entities/user_entity.dart';
 import '../../data/registration_draft_store.dart';
+import '../../domain/profile_completeness.dart';
 import '../../domain/runner_models.dart';
 import '../../domain/runner_repository.dart';
 import '../../domain/registration_form_rules.dart';
 import '../../domain/registration_form_values.dart';
+import '../../domain/registration_group.dart';
 import '../../domain/registration_validation.dart';
 import '../widgets/runner_widgets.dart';
 import '../widgets/event_runner_info.dart';
 import '../widgets/pledge_widgets.dart';
+import '../widgets/profile_incomplete_panel.dart';
 import '../widgets/runner_terms_links.dart';
+import '../../data/registration_groups_api.dart';
 import '../../data/runner_activity_api.dart';
 import 'payment_screen.dart';
 
@@ -26,6 +31,10 @@ class RegistrationFormScreen extends StatefulWidget {
   final Registration? existing, resumeRegistration;
   final Json? groupMember;
   final int? memberNumber;
+
+  /// Cả nhóm theo thứ tự, để báo email trùng.
+  final List<Json> groupMembers;
+  final RegistrationGroupsApi? groupsApi;
   final RunnerActivityApi? activityApi;
   const RegistrationFormScreen({
     super.key,
@@ -37,6 +46,8 @@ class RegistrationFormScreen extends StatefulWidget {
     this.resumeRegistration,
     this.groupMember,
     this.memberNumber,
+    this.groupMembers = const [],
+    this.groupsApi,
     this.activityApi,
   });
   @override
@@ -49,7 +60,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     'email': 'Email *',
     'phone': 'Số điện thoại *',
     'dateOfBirth': 'Ngày sinh *',
-    'idNumber': 'CCCD/CMND *',
+    'idNumber': 'CCCD / hộ chiếu *',
     'bibName': 'Tên trên BIB',
     'emergencyName': 'Người liên hệ khẩn cấp *',
     'emergencyPhone': 'SĐT khẩn cấp *',
@@ -69,6 +80,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   );
   late final activityApi =
       widget.activityApi ?? RunnerActivityApi(token: widget.user.token);
+  late final groupsApi =
+      widget.groupsApi ?? RegistrationGroupsApi(token: widget.user.token);
   final scroll = ScrollController();
   List<String> medical = [];
   Map<String, String> errors = {};
@@ -118,6 +131,26 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       ? (widget.groupMember?['isSelf'] != true)
       : (widget.existing?.isProxy ?? false);
 
+  /// Các mục hồ sơ còn thiếu của chính chủ: thiếu thì chưa mở form.
+  List<String> missingProfile = [];
+
+  /// Số giấy tờ của chính chủ lấy theo hồ sơ nên khóa ô nhập.
+  bool idFromProfile = false;
+
+  /// Hồ sơ lúc điền form, lưu cùng nháp để biết hồ sơ có đổi sau đó không.
+  String? profileVersion;
+
+  /// Người được đăng ký hộ: nhập email trước, tra xong thì các ô khác mới mở.
+  bool get emailFirst => editingMember && isProxy;
+  MemberLookup? lookup;
+  Future<void>? emailCheck;
+  bool lookupFailed = false;
+  bool get emailReady =>
+      !emailFirst || (lookup != null && lookup!.error == null);
+
+  /// Ô lấy từ hồ sơ của thành viên, chỉ xem.
+  Map<String, String> get lockedFields => lookup?.locked ?? const {};
+
   @override
   void initState() {
     super.initState();
@@ -137,19 +170,33 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   }
 
   Future<void> _prefill() async {
-    if (editingMember) {
-      _fill(widget.groupMember ?? {});
-      distanceId = widget.distance?.id;
-      liability = true;
-      step = 1;
-      loading = false;
-      return;
-    }
     setState(() {
       loading = true;
       error = null;
-      registrationCheckFailed = !resubmitting;
+      missingProfile = [];
+      registrationCheckFailed = !resubmitting && !editingMember;
     });
+    if (editingMember) {
+      final member = widget.groupMember ?? {};
+      if (isProxy) {
+        _fill(member);
+      } else {
+        try {
+          await _fillOwn(member['fullName'] == null ? null : member);
+        } catch (e) {
+          _fillWithoutProfile(e);
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        distanceId = widget.distance?.id;
+        liability = true;
+        step = 1;
+        loading = false;
+      });
+      if (emailFirst) await _checkEmail();
+      return;
+    }
     try {
       final draft = await drafts.read();
       Registration? resume = widget.resumeRegistration;
@@ -179,20 +226,15 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
         return;
       }
       registrationCheckFailed = false;
-      final profile =
-          widget.existing?.data ??
-          (draft != null
-              ? <String, dynamic>{}
-              : (await widget.repository.profile()).fields);
-      final data = <String, dynamic>{
-        ...profile,
-        if (!resubmitting && draft != null) ...draft,
-      };
+      if (resubmitting) {
+        _fill(widget.existing!.data);
+      } else {
+        await _fillOwn(draft);
+      }
       if (!mounted) return;
-      _fill(data, fromProfile: !resubmitting && draft == null);
       distanceId =
           widget.existing?.distanceId ??
-          data['distanceId'] as String? ??
+          draft?['distanceId'] as String? ??
           widget.distance?.id;
       if (distance == null) distanceId = null;
       if (resubmitting) {
@@ -202,13 +244,98 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      error = registrationCheckFailed
-          ? 'Chưa kiểm tra được đơn đăng ký hiện có. Vui lòng thử lại trước khi tiếp tục. $e'
-          : 'Chưa tải được hồ sơ. Bạn có thể tự điền thông tin. $e';
-      fields['fullName']!.text = widget.user.fullName ?? '';
-      fields['email']!.text = widget.user.email ?? '';
+      _fillWithoutProfile(e);
     }
     if (mounted) setState(() => loading = false);
+  }
+
+  void _fillWithoutProfile(Object e) {
+    error = registrationCheckFailed
+        ? 'Chưa kiểm tra được đơn đăng ký hiện có. Vui lòng thử lại trước khi tiếp tục. $e'
+        : 'Chưa tải được hồ sơ. Bạn có thể tự điền thông tin. $e';
+    fields['fullName']!.text = widget.user.fullName ?? '';
+    fields['email']!.text = widget.user.email ?? '';
+  }
+
+  /// Điền form của chính chủ từ hồ sơ hoặc từ bản đã lưu. Số giấy tờ luôn theo hồ sơ. Hồ sơ đổi sau lần lưu
+  /// (ví dụ vừa sửa theo CCCD) thì họ tên, ngày sinh, giới tính cũng lấy lại theo hồ sơ.
+  Future<void> _fillOwn(Json? saved) async {
+    Json? me;
+    try {
+      me = (await widget.repository.profile()).fields;
+    } catch (_) {
+      // Có bản đã lưu thì vẫn điền tiếp được, máy chủ kiểm hồ sơ khi nhận đơn.
+      if (saved == null) rethrow;
+    }
+    if (!mounted) return;
+    _fill(saved ?? me!, fromProfile: saved == null);
+    if (me == null) return;
+    missingProfile = missingProfileLabels(me);
+    final idNumber = me['idNumber']?.toString().trim() ?? '';
+    idFromProfile = idNumber.isNotEmpty;
+    if (idFromProfile) fields['idNumber']!.text = idNumber;
+    profileVersion = jsonEncode([
+      me['fullName'],
+      me['dateOfBirth'],
+      me['gender'],
+    ]);
+    if (saved == null || saved['_profile'] == profileVersion) return;
+    final name = me['fullName']?.toString().trim() ?? '';
+    if (name.isNotEmpty) fields['fullName']!.text = name;
+    final birthDate = registrationBirthDate(me['dateOfBirth']);
+    if (birthDate.isNotEmpty) fields['dateOfBirth']!.text = birthDate;
+    gender = registrationGender(me['gender'], fromProfile: true) ?? gender;
+  }
+
+  /// Tra email của người được đăng ký hộ khi rời ô, bấm Enter, «Thử lại» hoặc «Tiếp tục».
+  Future<void> _checkEmail() async {
+    final email = fields['email']!.text.trim();
+    if (!mounted || email.isEmpty || lookup != null) return;
+    final duplicate = duplicateEmailNumber(
+      widget.groupMembers,
+      widget.memberNumber!,
+      email,
+    );
+    final invalid =
+        validateRegistrationField('email', email) ??
+        (duplicate == null
+            ? null
+            : 'Email trùng với người $duplicate trong nhóm.');
+    if (invalid != null) {
+      setState(() => errors['email'] = invalid);
+      return;
+    }
+    await (emailCheck ??= _lookupEmail(email));
+  }
+
+  Future<void> _lookupEmail(String email) async {
+    setState(() {
+      lookupFailed = false;
+      errors.remove('email');
+    });
+    MemberLookup? found;
+    String? problem;
+    try {
+      final self = widget.groupMembers.indexWhere((m) => m['isSelf'] == true);
+      found = MemberLookup.fromJson(
+        await groupsApi.lookupMember(widget.race.id, email),
+        selfNumber: self < 0 ? null : self + 1,
+      );
+      problem = found.error;
+    } catch (e) {
+      // Máy chủ từ chối thì hiện lý do; mất mạng hoặc máy chủ lỗi thì mời thử lại.
+      problem = e is AppException && (e.statusCode ?? 500) < 500
+          ? e.message
+          : 'Chưa kiểm tra được email.';
+    }
+    // Email đã bị sửa trong lúc chờ: kết quả này không còn dùng.
+    if (!mounted || fields['email']!.text.trim() != email) return;
+    setState(() {
+      emailCheck = null;
+      lookup = found;
+      lookupFailed = found == null;
+      if (problem != null) errors['email'] = problem;
+    });
   }
 
   void _fill(Json data, {bool fromProfile = false}) {
@@ -244,10 +371,19 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     'healthCertFileName': certUrl == null ? null : certName,
     'liabilityAccepted': liability,
     'paymentTermsAccepted': terms,
+    // Ô lấy từ hồ sơ của thành viên thì để trống, máy chủ tự lấy giá trị thật.
+    for (final key in lockedFields.keys) key: key == 'dateOfBirth' ? null : '',
+  };
+
+  /// Bản lưu trong máy, thêm các khóa không gửi lên máy chủ.
+  Json _savedData() => {
+    ..._data(),
+    '_profile': ?profileVersion,
+    if (lockedFields.isNotEmpty) '_locked': lockedFields,
   };
 
   Future<void> _save() async {
-    if (!editingMember) await drafts.save(_data());
+    if (!editingMember) await drafts.save(_savedData());
   }
 
   void _restorePending(Registration reg) {
@@ -275,7 +411,18 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   }
 
   bool _validate(int at) {
-    final found = validateRunnerStep(at, _data());
+    final found = at == 1 && !emailReady
+        ? {
+            'email':
+                errors['email'] ??
+                validateRegistrationField('email', fields['email']!.text) ??
+                'Chưa kiểm tra được email.',
+          }
+        : validateRunnerStep(
+            at,
+            _data(),
+            locked: [...lockedFields.keys, if (idFromProfile) 'idNumber'],
+          );
     if (found.isEmpty) return true;
     setState(() {
       step = at;
@@ -287,6 +434,12 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   }
 
   Future<void> _next() async {
+    if (emailFirst && lookup == null) {
+      setState(() => busy = true);
+      await _checkEmail();
+      if (!mounted) return;
+      setState(() => busy = false);
+    }
     if (!_validate(step)) return;
     await _save();
     if (mounted) _changeStep(step + 1);
@@ -378,8 +531,9 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     await drafts.clear();
     if (!mounted) return;
     setState(() {
-      for (final c in fields.values) {
-        c.clear();
+      for (final MapEntry(:key, value: c) in fields.entries) {
+        // Số giấy tờ theo hồ sơ thì giữ lại vì ô này đang khóa.
+        if (key != 'idNumber' || !idFromProfile) c.clear();
       }
       distanceId = null;
       gender = null;
@@ -474,7 +628,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           certName = uploaded['fileName'] as String? ?? certName;
           certBytes = null;
         }
-        if (mounted) Navigator.pop(context, _data());
+        if (mounted) Navigator.pop(context, _savedData());
       } catch (e) {
         if (mounted) setState(() => error = e.toString());
       } finally {
@@ -558,6 +712,13 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           /* Keep the form; next submit first checks the saved order. */
         }
       }
+      // Hồ sơ vừa thành chưa đủ (ví dụ ảnh giấy tờ đã bị xóa): nạp lại để hiện các mục còn thiếu.
+      if (isProfileIncomplete(e) && mounted) {
+        await _prefill();
+        if (mounted && missingProfile.isEmpty) {
+          setState(() => error = e.toString());
+        }
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -576,6 +737,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       fillColor: AppColors.surfaceMuted,
       border: border,
       enabledBorder: border,
+      disabledBorder: border,
       focusedBorder: border.copyWith(
         borderSide: const BorderSide(color: AppColors.primaryDark, width: 2),
       ),
@@ -587,27 +749,102 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     child: TextFormField(
       key: Key('field-$key'),
       controller: fields[key],
-      enabled: editingEnabled,
+      enabled: editingEnabled && emailReady,
       maxLength: key == 'bibName' ? 40 : null,
-      readOnly: key == 'dateOfBirth',
+      readOnly: key == 'dateOfBirth' || (key == 'idNumber' && idFromProfile),
       onTap: key == 'dateOfBirth' ? _pickDate : null,
       onChanged: (_) => setState(() => errors.remove(key)),
       keyboardType: key.toLowerCase().contains('phone')
           ? TextInputType.phone
           : key == 'email'
           ? TextInputType.emailAddress
-          : key == 'idNumber'
-          ? TextInputType.number
           : TextInputType.text,
       decoration: _inputDecoration(key, labels[key]).copyWith(
-        helperText: key == 'idNumber'
-            ? 'Nếu chưa đủ tuổi, có thể điền CCCD/CMND của người giám hộ hoặc người liên hệ khẩn cấp (9 hoặc 12 chữ số).'
-            : null,
+        helperText: key != 'idNumber'
+            ? null
+            : idFromProfile
+            ? 'Lấy từ hồ sơ tài khoản. Muốn đổi, hãy cập nhật ở màn Hồ sơ.'
+            : 'Nếu chưa đủ tuổi, có thể điền CCCD/hộ chiếu của người giám hộ hoặc người liên hệ khẩn cấp.',
         helperMaxLines: 4,
         suffixIcon: key == 'dateOfBirth'
             ? const Icon(Icons.calendar_month)
             : null,
       ),
+    ),
+  );
+
+  /// Ô lấy từ hồ sơ của thành viên: chỉ xem. Ngày sinh, SĐT, số giấy tờ đã được máy chủ che.
+  Widget _lockedField(String key, String label) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: InputDecorator(
+      key: Key('locked-$key'),
+      decoration: _inputDecoration(key, label).copyWith(
+        fillColor: AppColors.border,
+        suffixIcon: const Icon(Icons.lock_outline, size: 18),
+      ),
+      child: Text(lockedFields[key]!),
+    ),
+  );
+
+  Widget _personalField(String key) => lockedFields.containsKey(key)
+      ? _lockedField(key, labels[key]!)
+      : _field(key);
+
+  /// Ô email đứng đầu form của người được đăng ký hộ.
+  Widget _memberEmail() => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onFocusChange: (focused) {
+            if (!focused) _checkEmail();
+          },
+          child: TextFormField(
+            key: const Key('field-email'),
+            controller: fields['email'],
+            enabled: editingEnabled,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.done,
+            autocorrect: false,
+            // Các ô bên dưới còn khóa nên chạm vào không lấy được con trỏ: chạm ra ngoài cũng là rời ô.
+            onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+            onFieldSubmitted: (_) => _checkEmail(),
+            // Đổi email thì bỏ kết quả cũ, các ô vừa tự điền mất theo.
+            onChanged: (_) => setState(() {
+              lookup = null;
+              emailCheck = null;
+              lookupFailed = false;
+              errors.remove('email');
+            }),
+            decoration: _inputDecoration('email', 'Email nhận vé *').copyWith(
+              helper: Semantics(
+                liveRegion: true,
+                child: Text(
+                  emailCheck != null
+                      ? 'Đang kiểm tra email…'
+                      : lookup == null
+                      ? 'Nhập email trước. Kiểm tra xong thì các ô bên dưới mở ra.'
+                      : lookup!.hasAccount
+                      ? 'Đã có tài khoản RaceDay. Thông tin được lấy từ hồ sơ của thành viên.'
+                      : 'Email này chưa có tài khoản RaceDay. Bạn nhập thông tin bên dưới, vé sẽ được gửi về email này.',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (lookupFailed)
+          TextButton(
+            onPressed: editingEnabled ? _checkEmail : null,
+            child: const Text('Thử lại'),
+          ),
+      ],
     ),
   );
   Widget _dropdown(
@@ -735,19 +972,24 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           RunnerPanel(
             title: 'Thông tin cá nhân',
             children: [
-              _field('fullName'),
-              _field('email'),
-              _field('phone'),
-              _dropdown(
-                'gender',
-                'Giới tính *',
-                gender,
-                ['Male', 'Female', 'Other'],
-                (v) => gender = v,
-                display: {'Male': 'Nam', 'Female': 'Nữ', 'Other': 'Khác'},
-              ),
-              _field('dateOfBirth'),
-              _field('idNumber'),
+              if (emailFirst) _memberEmail(),
+              _personalField('fullName'),
+              if (!emailFirst) _field('email'),
+              _personalField('phone'),
+              if (lockedFields.containsKey('gender'))
+                _lockedField('gender', 'Giới tính *')
+              else
+                _dropdown(
+                  'gender',
+                  'Giới tính *',
+                  gender,
+                  ['Male', 'Female', 'Other'],
+                  (v) => gender = v,
+                  display: genderLabels,
+                  enabled: emailReady,
+                ),
+              _personalField('dateOfBirth'),
+              _personalField('idNumber'),
             ],
           ),
           RunnerPanel(
@@ -761,7 +1003,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                 shirtSizeOptions,
                 (v) => shirtSize = v,
                 allowEmpty: true,
-                enabled: eventSizes != null,
+                enabled: eventSizes != null && emailReady,
               ),
               if (!editingMember) _field('bibName'),
             ],
@@ -912,10 +1154,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
             ),
             for (final key in fields.keys)
               infoLine(labels[key]!.replaceAll(' *', ''), fields[key]!.text),
-            infoLine(
-              'Giới tính',
-              {'Male': 'Nam', 'Female': 'Nữ', 'Other': 'Khác'}[gender],
-            ),
+            infoLine('Giới tính', genderLabels[gender]),
             infoLine('Size áo', selectedShirtSize),
             infoLine('Nhóm máu', blood),
             infoLine('Mối quan hệ', relation),
@@ -948,7 +1187,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
               : 'Đăng ký tham gia giải',
         ),
       ),
-      bottomNavigationBar: loading
+      bottomNavigationBar: loading || missingProfile.isNotEmpty
           ? null
           : RunnerActionBar(
               child: Column(
@@ -1074,7 +1313,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                                     fontWeight: FontWeight.w800,
                                   ),
                             ),
-                            if (!resubmitting) ...[
+                            if (!resubmitting && missingProfile.isEmpty) ...[
                               const SizedBox(height: 6),
                               Text(
                                 editingMember
@@ -1122,6 +1361,17 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                         error!,
                         onRetry: registrationCheckFailed ? _prefill : null,
                       ),
+                    if (missingProfile.isNotEmpty)
+                      ProfileIncompletePanel(
+                        title: 'Hoàn thiện hồ sơ để đăng ký',
+                        message:
+                            'Bạn cần có hồ sơ đầy đủ trước khi đăng ký giải. Hồ sơ còn thiếu:',
+                        missing: missingProfile,
+                        user: widget.user,
+                        repository: widget.repository,
+                        activityApi: activityApi,
+                        onReturn: _prefill,
+                      ),
                     if (pending != null && !resubmitting)
                       RunnerPanel(
                         title: 'Đơn đang chờ thanh toán',
@@ -1138,7 +1388,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                             ),
                         ],
                       ),
-                    _content(),
+                    if (missingProfile.isEmpty) _content(),
                   ],
                 ),
               ),

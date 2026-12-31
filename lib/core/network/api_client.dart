@@ -71,9 +71,11 @@ class ApiClient {
     required String token,
     required String filename,
     required Uint8List bytes,
+    Map<String, String> fields = const {},
   }) {
     final request = http.MultipartRequest('POST', Uri.parse(url))
       ..headers.addAll(_headers(token))
+      ..fields.addAll(fields)
       ..files.add(
         http.MultipartFile.fromBytes(
           'file',
@@ -141,12 +143,14 @@ class ApiClient {
       429 => 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.',
       _ => 'Không thể thực hiện yêu cầu (${response.statusCode}).',
     };
+    String? code;
     try {
       final data = jsonDecode(utf8.decode(response.bodyBytes));
       if (data is Map) {
         message = (data['error'] ?? data['message'] ?? message).toString();
+        code = data['code']?.toString();
       }
     } catch (_) {}
-    throw AppException(message, response.statusCode);
+    throw AppException(message, response.statusCode, code);
   }
 }
